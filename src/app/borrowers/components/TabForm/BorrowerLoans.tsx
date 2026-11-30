@@ -59,7 +59,6 @@ const BorrowerLoans: React.FC<BorrAttProps> = ({ singleData: BorrowerData, decis
   const { loanData, fetchLoans, loading, fetchRerewalLoan, dataComputedRenewal } = useLoans();
   const [showForm, setShowForm] = useState<boolean>(false);
   const [showDetails, setShowDetails] = useState<boolean>(false);
-  const [btnRenewal, setBtnRenewal] = useState<boolean>(true);
   const [dataLoanComputed, setDataLoanComputed] = useState<BorrLoanRowData>();
   const [dataLoanRenewal, setDataLoanRenewal] = useState<string[]>([]);
   // The ticked loans' own rows, so the renewal form can show what each old loan was.
@@ -102,12 +101,6 @@ const BorrowerLoans: React.FC<BorrAttProps> = ({ singleData: BorrowerData, decis
     fetchMyAccessibleBranchSubs();
     setShowDetails(false);
   }
-
-  useEffect(() => {
-    if (dataLoanRenewal.length > 0) {
-      setBtnRenewal(false);
-    }
-  }, [dataLoanRenewal, dataComputedRenewal]);
 
   const handleWholeRowClick = (row: BorrLoanRowData) => {
     setDataLoanComputed(row);
@@ -168,11 +161,11 @@ const BorrowerLoans: React.FC<BorrAttProps> = ({ singleData: BorrowerData, decis
             {rejected && <RejectedNote id={rejectedNoteId} decision={rejected} />}
             <div className="flex flex-wrap gap-2 mb-3">
               <button disabled={!!rejected} aria-describedby={rejected ? rejectedNoteId : undefined} className="bg-primary text-white py-2 px-4 rounded hover:bg-primary/90 disabled:opacity-50 disabled:cursor-not-allowed w-full sm:w-auto" onClick={() => { createLoans(true) }}>Add Loans</button>
-              <button disabled={btnRenewal || !!rejected} aria-describedby={rejected ? rejectedNoteId : undefined} className="bg-green-500 text-white py-2 px-4 rounded hover:bg-green-400 disabled:opacity-50 disabled:cursor-not-allowed w-full sm:w-auto" onClick={() => { renewALoan(true) }}>Renew Selected Loan</button>
+              <button disabled={dataLoanRenewal.length === 0 || !!rejected} aria-describedby={rejected ? rejectedNoteId : undefined} className="bg-green-500 text-white py-2 px-4 rounded hover:bg-green-400 disabled:opacity-50 disabled:cursor-not-allowed w-full sm:w-auto" onClick={() => { renewALoan(true) }}>Renew Selected Loan</button>
             </div>
             <CustomDatatable
               apiLoading={loading}
-              columns={column(handleRowClick, handleCheckboxChange, handleJumpToLoan)}
+              columns={column(handleRowClick, handleCheckboxChange, handleJumpToLoan, (row) => dataLoanRenewal.includes(row.id))}
               data={loanData}
               enableCustomHeader={true} 
               onRowClicked={handleWholeRowClick}

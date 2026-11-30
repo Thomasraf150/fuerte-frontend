@@ -11,6 +11,8 @@ const borrLoanCol = (
   handleRowClick: (row: BorrLoanRowData) => void,
   handleCheckboxChange: (row: BorrLoanRowData, isChecked: boolean) => void,
   handleJumpToLoan: (row: BorrLoanRowData) => void,
+  // The box shows the selection itself, so a redrawn row can't look unticked while it is still selected.
+  isTicked: (row: BorrLoanRowData) => boolean = () => false,
 ): TableColumn<BorrLoanRowData>[] => [
   {
     name: '',
@@ -30,6 +32,8 @@ const borrLoanCol = (
             row.status === 3 && (
               <input
                 type="checkbox"
+                checked={isTicked(row)}
+                aria-label={`Select loan ${row.loan_ref} for renewal`}
                 onChange={(e) => handleCheckboxChange(row, e.target.checked)}
                 className="cursor-pointer"
               />

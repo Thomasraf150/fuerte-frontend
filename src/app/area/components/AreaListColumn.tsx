@@ -16,42 +16,15 @@ export const renderAreaActions = (row: DataArea, handleUpdateRowClick: (row: Dat
 
 const areaListCol = (handleUpdateRowClick: (row: DataArea) => void, handleDeleteRow: (row: DataArea) => void): TableColumn<DataArea>[] => [
   {
-    name: 'Company',
+    name: 'Name',
     cell: row => row.name,
     sortable: true,
   },
+  // An area has only a name and a description (the old Contact No. and Email columns repeated the description).
   {
-    name: 'Address',
+    name: 'Description',
     cell: row => row.description,
     sortable: true,
-  },
-  {
-    name: 'Contact No.',
-    cell: row => {
-      return (
-        <div className='d-flex justify-content-left align-items-center text-truncate'>
-            <div className='d-flex flex-column text-truncate'>
-                <span className="cell-text" data-tag="allowRowEvents" title={String(row.description ?? '')}>{row.description}</span>
-            </div>
-        </div> 
-      )
-    },
-    sortable: true,
-    hide: 1439,
-  },
-  {
-    name: 'Email',
-    cell: row => {
-      return (
-        <div className='d-flex justify-content-left align-items-center text-truncate'>
-            <div className='d-flex flex-column text-truncate'>
-                <span className="cell-text" data-tag="allowRowEvents" title={String(row.description ?? '')}>{row.description}</span>
-            </div>
-        </div> 
-      )
-    },
-    sortable: true,
-    hide: 1439,
   },
   {
     name: 'Action',

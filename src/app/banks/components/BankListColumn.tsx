@@ -8,7 +8,7 @@ import MasterDataRemoveButton from '@/components/MasterDataRemoveButton';
 
 const bankListCol = (handleUpdateRowClick: (row: DataBank) => void, handleDeleteRow: (row: DataBank) => void): TableColumn<DataBank>[] => [
   {
-    name: 'Company',
+    name: 'Name',
     cell: row => row.name,
     sortable: true,
   },
@@ -23,7 +23,7 @@ const bankListCol = (handleUpdateRowClick: (row: DataBank) => void, handleDelete
       return (
         <div className='d-flex justify-content-left align-items-center text-truncate'>
             <div className='d-flex flex-column text-truncate'>
-                <span className="cell-text" data-tag="allowRowEvents" title={String(row.address ?? '')}>{row.address}</span>
+                <span className="cell-text" data-tag="allowRowEvents" title={String(row.phone || row.mobile || '')}>{row.phone || row.mobile}</span>
             </div>
         </div> 
       )
@@ -37,7 +37,7 @@ const bankListCol = (handleUpdateRowClick: (row: DataBank) => void, handleDelete
       return (
         <div className='d-flex justify-content-left align-items-center text-truncate'>
             <div className='d-flex flex-column text-truncate'>
-                <span className="cell-text" data-tag="allowRowEvents" title={String(row.address ?? '')}>{row.address}</span>
+                <span className="cell-text" data-tag="allowRowEvents" title={String(row.email ?? '')}>{row.email}</span>
             </div>
         </div> 
       )

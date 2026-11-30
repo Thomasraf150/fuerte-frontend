@@ -109,8 +109,17 @@ const useBank = () => {
         is_deleted: 1,
       },
     };
-    const result = await graphqlFetch(DELETE_BANK_MUTATION, variables);
-    toast.success("Bank is Deleted!");
+    try {
+      const result = await graphqlFetch(DELETE_BANK_MUTATION, variables);
+      if (result.errors) {
+        toast.error(result.errors[0]?.message || 'Failed to delete bank');
+        return;
+      }
+      toast.success("Bank is Deleted!");
+    } catch (error) {
+      console.error('handleDeleteBank error:', { id: data.id, error });
+      toast.error('Network error occurred');
+    }
   };
 
    // Fetch data on component mount if id exists

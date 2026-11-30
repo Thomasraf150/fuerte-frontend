@@ -254,7 +254,7 @@ const AEForm: React.FC<ParentFormBr> = ({
                 type="text"
                 icon={Edit3}
                 register={register('reference_no', { required: true })}
-                error={errors.journal_desc && "journal_desc is required"}
+                error={errors.reference_no && "Reference # is required"}
                 className='mt-2'
               />
             </div>

@@ -97,8 +97,17 @@ const useChiefs = () => {
       },
     };
     
-    const result = await graphqlFetch(DELETE_CHIEF_MUTATION, variables);
-    toast.success("Chief is Deleted!");
+    try {
+      const result = await graphqlFetch(DELETE_CHIEF_MUTATION, variables);
+      if (result.errors) {
+        toast.error(result.errors[0]?.message || 'Failed to delete chief');
+        return;
+      }
+      toast.success("Chief is Deleted!");
+    } catch (error) {
+      console.error('handleDeleteChief error:', { id: data.id, error });
+      toast.error('Network error occurred');
+    }
   };
 
    // Fetch data on component mount if id exists

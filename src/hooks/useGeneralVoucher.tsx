@@ -189,6 +189,13 @@ const useGeneralVoucher = () => {
       // Check for successful creation
       if (result?.data?.createGvEntry) {
         const responseData = result.data.createGvEntry;
+        // A refusal comes back as data ({status:false, message}), not a GraphQL error.
+        if (responseData.status === false) {
+          // createGV also cancels (input.id set), so the fallback names neither.
+          const message = responseData.message || 'The server refused this change.';
+          toast.error(message);
+          return { success: false, error: message };
+        }
         toast.success(responseData.message || "General voucher created successfully!");
         return { success: true, data: responseData };
       }
@@ -230,6 +237,12 @@ const useGeneralVoucher = () => {
       // Check for successful update
       if (result?.data?.updateGvEntry) {
         const responseData = result.data.updateGvEntry;
+        // A refusal comes back as data ({status:false, message}), not a GraphQL error.
+        if (responseData.status === false) {
+          const message = responseData.message || 'The server refused this change.';
+          toast.error(message);
+          return { success: false, error: message };
+        }
         toast.success(responseData.message || "General voucher updated successfully!");
         return { success: true, data: responseData };
       }

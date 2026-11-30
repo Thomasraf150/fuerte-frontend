@@ -16,7 +16,7 @@ export const renderChiefActions = (row: DataChief, handleUpdateRowClick: (row: D
 
 const chiefListCol = (handleUpdateRowClick: (row: DataChief) => void, handleDeleteRow: (row: DataChief) => void): TableColumn<DataChief>[] => [
   {
-    name: 'Company',
+    name: 'Name',
     cell: row => row.name,
     sortable: true,
   },

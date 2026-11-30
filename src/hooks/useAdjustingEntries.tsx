@@ -115,6 +115,12 @@ const useAdjustingEntries = () => {
       // Check for successful creation
       if (result?.data?.createAeEntry) {
         const responseData = result.data.createAeEntry;
+        // A refusal comes back as data ({status:false, message}), not a GraphQL error.
+        if (responseData.status === false) {
+          const message = responseData.message || 'The server refused this change.';
+          toast.error(message);
+          return { success: false, error: message };
+        }
         toast.success(responseData.message || "Adjusting entry created successfully!");
         return { success: true, data: responseData };
       }
