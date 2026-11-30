@@ -21,6 +21,8 @@ const BankList: React.FC = () => {
   const [showSubBranch, setShowSubBranch] = useState<boolean>(false);
   // const { selectedRow } = useBranchListsStore.getState();
   const { dataBank, fetchDataBank, handleDeleteBank, loading } = useBank();
+  // From "Yes delete it!" until the list has reloaded, so the table shows it is working.
+  const [removing, setRemoving] = useState<boolean>(false);
   
   const [initialFormData, setInitialFormData] = useState<DataBank | null>(null);
   const formPanelRef = useRevealFormWhenStacked<HTMLDivElement>(showForm, actionLbl, initialFormData);
@@ -52,8 +54,13 @@ const BankList: React.FC = () => {
       // Await the delete (avoids the refetch racing the soft-delete) and
       // refetch the same page size the list mounts with (100) — refetching
       // with 10 collapsed the table to 10 rows after any delete.
-      await handleDeleteBank(row);
-      fetchDataBank(100, 1);
+      setRemoving(true);
+      try {
+        await handleDeleteBank(row);
+        await fetchDataBank(100, 1);
+      } finally {
+        setRemoving(false);
+      }
     }
   }
 
@@ -77,7 +84,7 @@ const BankList: React.FC = () => {
                   </Button>
                 </Toolbar>
                 <CustomDatatable
-                  apiLoading={loading}
+                  apiLoading={loading || removing}
                   title="Bank List"
                   columns={column(handleUpdateRowClick, handleDeleteRow)}
                   data={dataBank || []}

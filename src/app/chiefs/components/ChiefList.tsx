@@ -23,6 +23,8 @@ const ChiefList: React.FC = () => {
   const { dataChief, fetchDataChief, handleDeleteChief, chiefFetchLoading, chiefPaginator } = useChiefs();
   const [page, setPage] = useState<number>(1);
   const [pageSize, setPageSize] = useState<number>(10);
+  // From "Yes delete it!" until the list has reloaded, so the table shows it is working.
+  const [removing, setRemoving] = useState<boolean>(false);
 
   const handlePageChange = (p: number) => { setPage(p); fetchDataChief(pageSize, p); };
   const handlePageSizeChange = (s: number) => { setPageSize(s); setPage(1); fetchDataChief(s, 1); };
@@ -55,8 +57,13 @@ const ChiefList: React.FC = () => {
     );
     if (isConfirmed) {
       // Await the delete so the refetch runs after the soft-delete commits.
-      await handleDeleteChief(row);
-      fetchDataChief(pageSize, page);
+      setRemoving(true);
+      try {
+        await handleDeleteChief(row);
+        await fetchDataChief(pageSize, page);
+      } finally {
+        setRemoving(false);
+      }
     }
   }
 
@@ -80,7 +87,7 @@ const ChiefList: React.FC = () => {
                   </Button>
                 </Toolbar>
                 <CustomDatatable
-                  apiLoading={chiefFetchLoading}
+                  apiLoading={chiefFetchLoading || removing}
                   title="Chief List"
                   columns={column(handleUpdateRowClick, handleDeleteRow)}
                   mobileRow={(row) => <PhoneRowText title={row.name} sub={row.address} />}
