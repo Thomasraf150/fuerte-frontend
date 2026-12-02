@@ -116,7 +116,7 @@ const SwipePanel: React.FC<Props> = ({ batchId, listBranchSubId, row, editable, 
       <dl className="mt-3 grid grid-cols-2 gap-x-3 gap-y-1 text-sm">
         <dt className="text-body">Semi amort due</dt><dd className="atm-num text-right">{amt(row.amort_due)}</dd>
         {positive(row.ua_open) && (<><dt className="text-body">Open UA</dt><dd className="atm-num text-right">{amt(row.ua_open)}</dd></>)}
-        {positive(row.penalty_open) && (<><dt className="text-body">Penalty (4% per cut-off)</dt><dd className="atm-num text-right">{amt(row.penalty_open)}</dd></>)}
+        {positive(row.penalty_open) && (<><dt className="text-body">Penalty (4% after 15 days, then every 15)</dt><dd className="atm-num text-right">{amt(row.penalty_open)}</dd></>)}
       </dl>
 
       <h4 className="mt-4 text-xs font-semibold uppercase tracking-wide text-body">Swipes</h4>

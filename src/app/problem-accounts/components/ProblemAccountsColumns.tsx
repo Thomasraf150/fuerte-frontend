@@ -37,7 +37,7 @@ export const METRIC_HELP = {
   shortfall: "Everything still owed on this loan: Uncollected (UA) plus Shorts (SP).",
   oldest: "Due date of the earliest cut-off that is still unpaid or short.",
   penalty:
-    "4% of each unpaid amortization for every cut-off it has stayed unpaid, less penalty already collected. Owed on top of the shortfall.",
+    "4% of each unpaid amortization once it is more than 15 days past due, and another 4% for every further 15 days, less penalty already collected. Owed on top of the shortfall.",
 } as const;
 
 /** The penalty line under a shortfall, or nothing when none is owed (or it could not be worked out). */
