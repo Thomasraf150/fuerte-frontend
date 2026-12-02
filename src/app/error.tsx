@@ -1,15 +1,27 @@
 'use client';
 
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
+import { usePathname } from 'next/navigation';
 import BrandLockup from '@/components/Brand/BrandLockup';
 
 /**
  * Catches an error thrown while rendering any page below the root layout. Logs the digest and the
  * error NAME only: messages can carry record data, and the digest is what ties this tab to the
  * server log.
+ *
+ * The "Code for IT" line puts the real error on screen (2026-12-02): staff only send screenshots,
+ * and a browser-side crash leaves nothing in the server log. It is the signed-in user's own screen,
+ * so the message is shown there, never logged.
  */
 export default function Error({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {
+  const pathname = usePathname();
+  const [when] = useState(() =>
+    new Date().toLocaleString('en-PH', { timeZone: 'Asia/Manila', dateStyle: 'medium', timeStyle: 'short' }),
+  );
+  const what = `${error.name || 'Error'}: ${(error.message || 'no message').slice(0, 200)}`;
+  const code = [what, error.digest && `ref ${error.digest}`, pathname, when].filter(Boolean).join(' · ');
+
   useEffect(() => {
     console.error('[page error]', { name: error.name, digest: error.digest });
   }, [error]);
@@ -45,6 +57,12 @@ export default function Error({ error, reset }: { error: Error & { digest?: stri
           Back to the Dashboard
         </Link>
       </div>
+
+      {/* For a screenshot: quiet, below the actions, one click selects it all. */}
+      <p className="mt-12 w-full max-w-md select-all break-words border-t border-stroke pt-3 text-left text-xs leading-relaxed text-body dark:border-strokedark dark:text-bodydark">
+        <span className="mr-2 font-semibold uppercase tracking-[0.14em] text-[#8A5A00] dark:text-warning">Code for IT</span>
+        <span className="tabular-nums">{code}</span>
+      </p>
     </main>
   );
 }

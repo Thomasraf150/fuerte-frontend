@@ -133,9 +133,8 @@ const useLoanCodes = () => {
   const onSubmitLoanCode = async (data: DataFormLoanCodes) => {
     setLoanCodeLoading(true);
     try {
-      const storedAuthStore = localStorage.getItem('authStore') ?? '{}';
-      const userData = JSON.parse(storedAuthStore)['state'];
-
+      // No user_id: the server records the signed-in account (2026-12-02). Read from localStorage
+      // it was empty whenever another tab's session-expired had cleared it.
       let mutation;
       let variables: { input: any } = {
         input: {
@@ -143,7 +142,6 @@ const useLoanCodes = () => {
           description: data.description,
           loan_client_id: Number(data.loan_client_id),
           loan_type_id: Number(data.loan_type_id),
-          user_id: userData?.user?.id
         },
       };
 
