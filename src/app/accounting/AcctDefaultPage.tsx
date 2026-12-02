@@ -128,7 +128,9 @@ const AcctDefaultPage: React.FC = () => {
 
   const periodLabel =
     period === "custom"
-      ? `${customStartDate || "…"} to ${customEndDate || "…"}`
+      ? customStartDate && customEndDate
+        ? `${customStartDate} to ${customEndDate}`
+        : "Custom range (no dates picked)"
       : periodOptions.find((o) => o.value === period)?.label ?? "";
 
   // Error state
@@ -179,7 +181,7 @@ const AcctDefaultPage: React.FC = () => {
 
           {/* Branch Selector (Owner Only) */}
           {canPickBranch && (
-            <div className="min-w-[200px]">
+            <div className="w-full min-w-[200px] sm:w-auto">
               <ReactSelect
                 aria-label="Filter by branch"
                 options={branchOptions}

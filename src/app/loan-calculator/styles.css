@@ -3,10 +3,10 @@
  *
  * Two jobs:
  *  1. A print stylesheet, so the operator can hand the borrower a paper quote.
- *     The app has no other client-side print path (no window.print(), no
- *     @media print anywhere in src/) — the six existing print flows all go
- *     through backend DomPDF. This is deliberately client-side only: nothing
- *     about a quote is saved, so there is nothing for a server to render.
+ *     Client-side, like the financial reports and the Accounting Dashboard
+ *     (src/css/print.css) and the ATM Collection Sheet; the formal documents
+ *     (vouchers, SOA, Summary Ticket, Income Statement, ...) are backend DomPDF.
+ *     Nothing about a quote is saved, so there is nothing for a server to render.
  *  2. A staggered reveal for the result panel. framer-motion is not a project
  *     dependency, so this is CSS keyframes.
  */

@@ -40,7 +40,8 @@ const SubBranchBreakdownTable: React.FC<SubBranchBreakdownTableProps> = ({
   fullWidth = false,
   isOwner = true,
 }) => {
-  const containerClass = fullWidth ? "" : "col-span-12 xl:col-span-5";
+  // On paper the card starts on a fresh page rather than splitting its frame across two.
+  const containerClass = `print:break-inside-avoid ${fullWidth ? "" : "col-span-12 xl:col-span-5"}`;
   if (loading) {
     return (
       <div className={containerClass}>
