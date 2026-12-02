@@ -1,6 +1,9 @@
 "use client";
 
+import '@/css/print.css';
 import ErrorAlert from '@/components/ErrorAlert';
+import Button from '@/components/Button';
+import { Printer } from 'react-feather';
 import React, { useEffect, useState } from "react";
 import useAccountingDashboard from "@/hooks/useAccountingDashboard";
 import NrUdiSummary from "@/components/Dashboard/components/NrUdiSummary";
@@ -95,6 +98,39 @@ const AcctDefaultPage: React.FC = () => {
     { value: "custom", label: "Custom Range" },
   ];
 
+  // Set at the moment of printing (button or Ctrl+P), so the paper shows when it was printed.
+  const [printedAt, setPrintedAt] = useState("");
+
+  // Paper is always light: dark mode's white text would print on white paper (browsers
+  // drop background colours by default). Restored once the print dialog closes. The class
+  // lives on <body>, where useColorMode puts it, not on <html>.
+  useEffect(() => {
+    let wasDark = false;
+    const before = () => {
+      setPrintedAt(new Date().toLocaleString("en-PH"));
+      // A second beforeprint (before afterprint) must not forget that the page was dark.
+      if (document.body.classList.contains("dark")) {
+        wasDark = true;
+        document.body.classList.remove("dark");
+      }
+    };
+    const after = () => {
+      if (wasDark) document.body.classList.add("dark");
+      wasDark = false;
+    };
+    window.addEventListener("beforeprint", before);
+    window.addEventListener("afterprint", after);
+    return () => {
+      window.removeEventListener("beforeprint", before);
+      window.removeEventListener("afterprint", after);
+    };
+  }, []);
+
+  const periodLabel =
+    period === "custom"
+      ? `${customStartDate || "…"} to ${customEndDate || "…"}`
+      : periodOptions.find((o) => o.value === period)?.label ?? "";
+
   // Error state
   if (error) {
     return (
@@ -108,11 +144,17 @@ const AcctDefaultPage: React.FC = () => {
     <>
       {/* Header with Branch Info and Filters */}
       <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <h2 className="text-xl font-semibold text-black dark:text-white">
-          Viewing: {data?.viewing_branch?.branch_name || "Loading..."}
-        </h2>
+        <div>
+          <h2 className="text-xl font-semibold text-black dark:text-white">
+            Viewing: {data?.viewing_branch?.branch_name || "Loading..."}
+          </h2>
+          {/* The filters are hidden on paper, so the printout names its own period. */}
+          <p className="hidden text-sm print:block">
+            Period: {periodLabel} · Printed {printedAt}
+          </p>
+        </div>
 
-        <div className="flex flex-wrap gap-3">
+        <div className="no-print flex flex-wrap gap-3">
           {/* Period Selector */}
           <select
             value={period}
@@ -157,6 +199,16 @@ const AcctDefaultPage: React.FC = () => {
               />
             </div>
           )}
+
+          {/* Browser print of what is on screen; print.css hides the shell and these filters. */}
+          <Button
+            onClick={() => window.print()}
+            disabled={loading || !data}
+            className="w-full sm:w-auto"
+          >
+            <Printer size={18} aria-hidden="true" />
+            Print
+          </Button>
         </div>
       </div>
 
