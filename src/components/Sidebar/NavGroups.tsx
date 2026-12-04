@@ -41,6 +41,8 @@ export const COLLECTION_REPORTS: NavGroupDef = {
   key: "collection-reports", label: "Collection Reports", icon: "trend",
   items: [
     { href: "/collection-efficiency", label: "Collection Efficiency" },
+    // Owner only, as the server answers (CollectionsByGroupService).
+    { href: "/collections-by-group", label: "Collections by Group", onlyFor: ["OWN"] },
     { href: "/problem-accounts", label: "Problem Accounts" },
     { href: "/renewable-borrowers", label: "Renewable Borrowers" },
   ],

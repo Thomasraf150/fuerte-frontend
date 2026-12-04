@@ -98,3 +98,24 @@ export interface DailyIncomeStatement {
   totals: { day: DailyIncomeTotalsCol; month_to_date: DailyIncomeTotalsCol };
   ticket: { loans_released: number; release_income: { description: string; amount: string }[]; release_income_total: string; earned_interest: string; interest_difference: string; collection: string } | null;
 }
+
+/** Total collections per group per month (Owner only; claude-docs/collections-reports.md, "Collections by group"). */
+export const COLLECTIONS_BY_GROUP = `
+  query CollectionsByGroup($from: String!, $to: String!, $clients: [String!]) {
+    collectionsByGroup(from: $from, to: $to, clients: $clients) {
+      from to label groups total clients client_label
+      client_options { id name }
+      months { month label total cells { group amount } }
+      totals { group amount }
+    }
+  }
+`;
+
+export interface GroupCollectionCell { group: string; amount: string }
+export interface GroupCollectionMonth { month: string; label: string; total: string; cells: GroupCollectionCell[] }
+export interface CollectionsByGroup {
+  from: string; to: string; label: string; groups: string[]; total: string;
+  months: GroupCollectionMonth[]; totals: GroupCollectionCell[];
+  /** The client filter as asked (loan_clients ids and/or "others"); empty = all clients. */
+  clients: string[]; client_label: string; client_options: { id: string; name: string }[];
+}
