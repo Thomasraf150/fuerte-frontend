@@ -2,7 +2,7 @@
 
 import Button from '@/components/Button';
 import { Card, CardBody, CardHeader } from '@/components/Card';
-import React, { useEffect, useState, useMemo } from 'react';
+import React, { useEffect, useRef, useState, useMemo } from 'react';
 import { useForm, Controller } from 'react-hook-form';
 import useFinancialStatement, { IncomeStatementRow, IncomeStatementByBranchRow, BreakdownData } from '@/hooks/useFinancialStatement';
 import ReactSelect from '@/components/ReactSelect';
@@ -23,6 +23,9 @@ import {
   extractMonthKeys,
   DecimalValue,
 } from '../utils/incomeStatementCalculations';
+
+// Typing a date fires a change per keystroke; wait for a pause before asking the server.
+const DATE_SETTLE_MS = 400;
 
 interface Option {
   value: string;
@@ -70,6 +73,8 @@ const IncomeStatementList: React.FC = () => {
   const [branchSubId, setBranchSubId] = useState<string>('all');
   const [branchId, setBranchId] = useState<string>('all'); // Track selected branch
   const [branchGroupId, setBranchGroupId] = useState<string>('all'); // FA/FB/FC/FD, or 'all'
+  // The pending date/pick fetch; the breakdown toggle cancels it, or it would land last with the old tick.
+  const dateTimer = useRef<ReturnType<typeof setTimeout>>();
 
   const optionsGroup: Option[] = useMemo(
     () => [
@@ -80,14 +85,19 @@ const IncomeStatementList: React.FC = () => {
     ],
     [dataBranchGroup]
   );
+  const groupName = useMemo(
+    () => (Array.isArray(dataBranchGroup) ? dataBranchGroup.find(g => String(g.id) === branchGroupId)?.name : undefined),
+    [dataBranchGroup, branchGroupId]
+  );
   const optionsBranch: Option[] = useMemo(
     () => buildSelectOptions(dataBranch, {
       placeholderLabel: 'Select a Branch',
-      // "All Main Branches" spans every group, so it only makes sense while no
-      // single group is selected — the report cannot aggregate one group.
-      allLabel: branchGroupId === 'all' ? 'All Main Branches' : undefined,
+      // "All" = every branch the Group picker allows: the whole company under
+      // "All Groups", or one group's branches consolidated (how statements are
+      // presented to management, Heidi 2026-12-12).
+      allLabel: branchGroupId === 'all' ? 'All Main Branches' : `All Branches (${groupName ?? 'group'})`,
     }),
-    [dataBranch, branchGroupId]
+    [dataBranch, branchGroupId, groupName]
   );
   const optionsSubBranch: Option[] = useMemo(
     () => buildSelectOptions(dataBranchSub, { placeholderLabel: 'Select a Sub Branch', allLabel: 'All Sub-Branches' }),
@@ -130,8 +140,7 @@ const IncomeStatementList: React.FC = () => {
       setShowBreakdown(false);
       clearBreakdownData();
     }
-
-    fetchStatementData(startDate, endDate, branch_sub_id, branchId);
+    // The [.., branchSubId, ..] effect below fetches; fetching here too sent it twice.
   };
 
   /**
@@ -139,18 +148,19 @@ const IncomeStatementList: React.FC = () => {
    * Only available when "All Sub-Branches" is selected.
    */
   const handleBreakdownToggle = (enabled: boolean) => {
+    clearTimeout(dateTimer.current);
     if (!startDate || !endDate) {
       return;
     }
 
     if (enabled) {
       // Fetch with breakdown data
-      fetchStatementDataWithBreakdown(startDate, endDate, enabled, branchId);
+      fetchStatementDataWithBreakdown(startDate, endDate, enabled, branchId, branchGroupId);
     } else {
       // Clear breakdown and use regular fetch
       clearBreakdownData();
       setShowBreakdown(false);
-      fetchStatementData(startDate, endDate, branchSubId, branchId);
+      fetchStatementData(startDate, endDate, branchSubId, branchId, branchGroupId);
     }
   };
 
@@ -195,13 +205,22 @@ const IncomeStatementList: React.FC = () => {
   }, [isInterestIncomeData, isOtherRevenueData, directFinancingData, lessExpenseData, otherIncomeExpenseData, incomeTaxData, monthKeys]);
 
   // Auto-fetch data when dates or branch change (if all required fields are populated)
+  // Waits for typing in a date box to settle, and keeps an open Sub-Branch Breakdown
+  // in step with the new picks instead of leaving the old scope's breakdown on screen.
   useEffect(() => {
-    if (startDate && endDate && branchSubId) {
-      fetchStatementData(startDate, endDate, branchSubId, branchId);
-    }
-    // Note: fetchStatementData is excluded from deps to prevent infinite loops
-    // (it's recreated on each render by the hook)
-  }, [startDate, endDate, branchSubId, branchId]);
+    if (!startDate || !endDate || !branchSubId) return;
+    dateTimer.current = setTimeout(() => {
+      if (showBreakdown && branchSubId === 'all') {
+        fetchStatementDataWithBreakdown(startDate, endDate, true, branchId, branchGroupId);
+      } else {
+        fetchStatementData(startDate, endDate, branchSubId, branchId, branchGroupId);
+      }
+    }, DATE_SETTLE_MS);
+    return () => clearTimeout(dateTimer.current);
+    // Note: the fetchers and showBreakdown are excluded from deps: the fetchers are
+    // recreated on each render, and the breakdown toggle fetches for itself.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [startDate, endDate, branchSubId, branchId, branchGroupId]);
 
   // Computed summary values for display (derived from sectionTotals)
   const computedTotals = useMemo(() => {
@@ -248,21 +267,21 @@ const IncomeStatementList: React.FC = () => {
       return;
     }
     // Pass showBreakdown state to include sub-branch breakdown in PDF
-    await printIncomeStatement(startDate, endDate, branchSubId, showBreakdown, branchId);
+    await printIncomeStatement(startDate, endDate, branchSubId, showBreakdown, branchId, branchGroupId);
   };
 
   /**
-   * Group (FA/FB/FC/FD) only narrows which branches are offered below — it
-   * never changes what the report aggregates. Picking a group therefore clears
-   * the branch/sub-branch selection rather than silently leaving the report on
-   * a branch from another group.
+   * Group (FA/FB/FC/FD) narrows the branches offered below and opens on that
+   * group's "All Branches" total, so the statement always shows what is
+   * picked and never stays on a branch from another group. The fetch runs
+   * from the [.., branchGroupId] effect above.
    */
   const handleGroupChange = (branch_group_id: string) => {
     setBranchGroupId(branch_group_id);
-    setValue('branch_id', '');
-    setValue('branch_sub_id', '');
-    setBranchId('');
-    setBranchSubId('');
+    setValue('branch_id', 'all');
+    setValue('branch_sub_id', 'all');
+    setBranchId('all');
+    setBranchSubId('all');
     setShowBreakdown(false);
     clearBreakdownData();
     fetchDataList('name_asc', branch_group_id === 'all' ? undefined : Number(branch_group_id));
@@ -506,6 +525,13 @@ const IncomeStatementList: React.FC = () => {
                   }
                   style={showSpinner ? { willChange: 'opacity' } : undefined}
                 >
+
+              {/* A branch or group statement lists only the accounts it posted to (2026-12-12). */}
+              {(branchGroupId !== 'all' || branchId !== 'all' || branchSubId !== 'all') && (
+                <p className="mb-3 text-xs text-body dark:text-bodydark">
+                  Only accounts with entries from this selection in these months are listed.
+                </p>
+              )}
 
               {/* ═══════════ MAIN SECTIONS (AGGREGATED) ═══════════ */}
 

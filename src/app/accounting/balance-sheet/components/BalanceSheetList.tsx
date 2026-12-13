@@ -1,7 +1,7 @@
 "use client";
 
 import { SkeletonBlock } from '@/components/LoadingStates';
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Card, CardBody } from '@/components/Card';
 import { useForm, SubmitHandler, Controller } from 'react-hook-form';
 import CustomDatatable from '@/components/CustomDatatable';
@@ -18,6 +18,11 @@ import useBranches from '@/hooks/useBranches';
 import { formatCurrency } from '@/utils/formatCurrency';
 import { rt, indent } from '@/components/ReportTable';
 import { dateOf, manilaToday } from '@/utils/reportPeriod';
+import { useStore } from 'zustand';
+import { useAuthStore } from '@/store';
+
+// Typing a date fires a change per keystroke; wait for a pause before asking the server.
+const DATE_SETTLE_MS = 400;
 
 // Total Assets closes the statement, so it gets the double rule; the other totals get a single rule.
 const BS_SECTIONS = [
@@ -61,6 +66,9 @@ const BalanceSheetList: React.FC = () => {
   const [optionsSubBranch, setOptionsSubBranch] = useState<Option[]>([]);
 
   const { balanceSheetData, fetchBalanceSheetData, loading } = useFinancialStatement();
+  // The server narrows a non-Owner's sheet to their own branches even on "All".
+  const isOwner = useStore(useAuthStore, (state) => state.user?.role?.code === 'OWN');
+  const isScoped = !isOwner || branchGroupId !== 'all' || branchId !== 'all' || branchSubId !== 'all';
   
   // Opens on "All Main Branches" in the pickers too, so what is shown is what is picked.
   useEffect(() => {
@@ -72,10 +80,16 @@ const BalanceSheetList: React.FC = () => {
   // Fetch on arrival and whenever the day changes, IF a (sub-)branch scope is
   // chosen. Previously the date pickers only mutated state — the report kept
   // showing figures for the OLD range while the pickers displayed the new one.
+  // A pick fetches at once, so it first cancels a date fetch still waiting with the old picks.
+  const dateTimer = useRef<ReturnType<typeof setTimeout>>();
+  const fetchNow = (...args: Parameters<typeof fetchBalanceSheetData>) => {
+    clearTimeout(dateTimer.current);
+    fetchBalanceSheetData(...args);
+  };
   useEffect(() => {
-    if (branchSubId) {
-      fetchBalanceSheetData(asOf, branchSubId, branchId);
-    }
+    if (!branchSubId) return;
+    dateTimer.current = setTimeout(() => fetchBalanceSheetData(asOf, branchSubId, branchId, branchGroupId), DATE_SETTLE_MS);
+    return () => clearTimeout(dateTimer.current);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [asOf]);
 
@@ -88,7 +102,7 @@ const BalanceSheetList: React.FC = () => {
     setBranchSubId(branch_sub_id);
     // Pass the selected main branch so "All Sub-Branches" scopes to that
     // branch's sub-branches (previously it leaked company-wide figures).
-    fetchBalanceSheetData(asOf, branch_sub_id, branchId);
+    fetchNow(asOf, branch_sub_id, branchId, branchGroupId);
   };
 
   useEffect(()=>{
@@ -97,15 +111,17 @@ const BalanceSheetList: React.FC = () => {
         value: String(b.id),
         label: b.name, // assuming `name` is the key you want to use as label
       }));
+      // "All" = every branch the Group picker allows: the whole company under
+      // "All Groups", or one group's branches consolidated (how statements are
+      // presented to management, Heidi 2026-12-12).
+      const groupName = dataBranchGroup?.find(g => String(g.id) === branchGroupId)?.name;
       setOptionsBranch([
         { value: '', label: 'Select a Branch', hidden: true }, // retain the default "Select a branch" option
-        // "All Main Branches" spans every group, so it only makes sense while no
-        // single group is selected — the report cannot aggregate one group.
-        ...(branchGroupId === 'all' ? [{ value: 'all', label: 'All Main Branches' }] : []),
+        { value: 'all', label: branchGroupId === 'all' ? 'All Main Branches' : `All Branches (${groupName ?? 'group'})` },
         ...dynaOpt,
       ]);
     }
-  }, [dataBranch, branchGroupId])
+  }, [dataBranch, branchGroupId, dataBranchGroup])
 
   // The four groups are static data — fetch them once when the screen mounts.
   useEffect(() => {
@@ -137,18 +153,18 @@ const BalanceSheetList: React.FC = () => {
   }, [dataBranchSub])
 
   /**
-   * Group (FA/FB/FC/FD) only narrows which branches are offered below — it
-   * never changes what the report aggregates. Picking a group therefore clears
-   * the branch/sub-branch selection rather than silently leaving the report on
-   * a branch from another group.
+   * Group (FA/FB/FC/FD) narrows the branches offered below and opens on that
+   * group's "All Branches" total, so the sheet always shows what is picked and
+   * never stays on a branch from another group.
    */
   const handleGroupChange = (branch_group_id: string) => {
     setBranchGroupId(branch_group_id);
-    setValue('branch_id', '');
-    setValue('branch_sub_id', '');
-    setBranchId('');
-    setBranchSubId('');
+    setValue('branch_id', 'all');
+    setValue('branch_sub_id', 'all');
+    setBranchId('all');
+    setBranchSubId('all');
     fetchDataList('name_asc', branch_group_id === 'all' ? undefined : Number(branch_group_id));
+    fetchNow(asOf, 'all', 'all', branch_group_id);
   };
 
   const handleBranchChange = (branch_id: string) => {
@@ -158,7 +174,7 @@ const BalanceSheetList: React.FC = () => {
     if (branch_id === 'all') {
       setValue('branch_sub_id', 'all');
       setBranchSubId('all');
-      fetchBalanceSheetData(asOf, 'all');
+      fetchNow(asOf, 'all', 'all', branchGroupId);
     } else {
       // Reset sub-branch selection when changing to specific branch
       setValue('branch_sub_id', '');
@@ -269,10 +285,16 @@ const BalanceSheetList: React.FC = () => {
                 </div>
               </div>
 
+              {/* A branch or group sheet lists only its own accounts and those it posted to (2026-12-12). */}
+              {isScoped && (
+                <p className="mt-4 text-xs text-body dark:text-bodydark">
+                  Only this selection&apos;s own accounts and the accounts it posted to are listed.
+                </p>
+              )}
               <div className={`${rt.wrap} mt-4`}>
                 {loading ? (
                   <SkeletonBlock rows={6} label="Loading balance sheet…" />
-                ) : balanceSheetData !== undefined ? (
+                ) : branchSubId && balanceSheetData !== undefined ? (
                   <table className={rt.table}>
                     <thead className={rt.thead}>
                       <tr>
@@ -310,7 +332,11 @@ const BalanceSheetList: React.FC = () => {
                     </tbody>
                   </table>
                 ) : (
-                  <p className="text-center text-body dark:text-bodydark py-8">No balance sheet to show. Choose the &ldquo;as of&rdquo; date and a branch above.</p>
+                  <p className="text-center text-body dark:text-bodydark py-8">
+                    {branchSubId
+                      ? <>No balance sheet to show. Choose the &ldquo;as of&rdquo; date and a branch above.</>
+                      : <>Now pick a sub-branch, or &ldquo;All Sub-Branches&rdquo;, to see this branch&apos;s balance sheet.</>}
+                  </p>
                 )}
               </div>
         </CardBody>

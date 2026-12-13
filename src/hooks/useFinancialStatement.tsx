@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { DataAccBalanceSheet } from '@/utils/DataTypes';
 import { toast } from '@/utils/notify';
 import FinancialStatementQueryMutations from '@/graphql/FinancialStatementQueryMutations';
@@ -130,6 +130,19 @@ const getAuthHeaders = (): Record<string, string> => {
   };
 };
 
+/** POST one statement query to /fuerte-api with the signed-in user's token. */
+const postStatementQuery = (query: string, variables: Record<string, unknown>) =>
+  fetchWithRecache(`${process.env.NEXT_PUBLIC_API_GRAPHQL}`, {
+    method: 'POST',
+    headers: getAuthHeaders(),
+    body: JSON.stringify({ query, variables }),
+  });
+
+/** A newer pick (or leaving the page) replaced this request: log it, show nothing. */
+const logSuperseded = (what: string, error: unknown) => {
+  console.debug(`${what}: superseded request failed (ignored)`, error);
+};
+
 const useFinancialStatement = () => {
   const {
     GET_BALANCE_SHEET,
@@ -152,6 +165,20 @@ const useFinancialStatement = () => {
   const [showBreakdown, setShowBreakdown] = useState<boolean>(false);
   const [breakdownByBranch, setBreakdownByBranch] = useState<BreakdownData>({});
 
+  // Answers can land out of order (a group's consolidated statement is slower than one
+  // branch's), so every fetch is numbered and only the latest may touch the page: an
+  // older answer landing last would show its figures under the newer picks (2026-12-12).
+  // The two Income Statement fetches share a number because they fill the same sections.
+  const balanceSheetRequest = useRef(0);
+  const statementRequest = useRef(0);
+
+  // Leaving the page retires every request still in flight, so a late answer neither
+  // sets state nor pops an error toast on the next page.
+  useEffect(() => () => {
+    balanceSheetRequest.current += 1;
+    statementRequest.current += 1;
+  }, []);
+
   /**
    * Helper to clear all income statement section data
    */
@@ -166,7 +193,7 @@ const useFinancialStatement = () => {
  
   // A balance sheet is "as of" one day: the server totals every posting up to it
   // (no startDate is sent, so it counts from the beginning of the books).
-  const fetchBalanceSheetData = async (asOf: Date | undefined, branch_sub_id: string, branch_id?: string) => {
+  const fetchBalanceSheetData = async (asOf: Date | undefined, branch_sub_id: string, branch_id?: string, branch_group_id: string = 'all') => {
     if (!asOf) {
       toast.warning('Please choose the "as of" date');
       return;
@@ -178,25 +205,23 @@ const useFinancialStatement = () => {
       return;
     }
 
+    const request = ++balanceSheetRequest.current;
+    const isLatest = () => request === balanceSheetRequest.current;
     setLoading(true);
 
     try {
-      const variables: { endDate: string, branch_sub_id: string, branch_id?: string } = {
+      const variables: { endDate: string, branch_sub_id: string, branch_id?: string, branch_group_id: string } = {
         endDate: formattedEndDate,
         branch_sub_id,
+        // A group (FA/FB/FC/FD) with "All Branches" consolidates that group's branches.
+        branch_group_id,
         // Forward the selected main branch so "Branch + All Sub-Branches" scopes
         // to that branch's sub-branches instead of leaking company-wide data.
         ...(branch_id ? { branch_id } : {})
       };
 
-      const response = await fetchWithRecache(`${process.env.NEXT_PUBLIC_API_GRAPHQL}`, {
-        method: 'POST',
-        headers: getAuthHeaders(),
-        body: JSON.stringify({
-          query: GET_BALANCE_SHEET,
-          variables
-        }),
-      });
+      const response = await postStatementQuery(GET_BALANCE_SHEET, variables);
+      if (!isLatest()) return;
 
       // Check for GraphQL errors
       if (response.errors && response.errors.length > 0) {
@@ -208,15 +233,16 @@ const useFinancialStatement = () => {
 
       setBalanceSheetData(response.data?.getBalanceSheet);
     } catch (error) {
+      if (!isLatest()) return logSuperseded('Balance Sheet', error);
       console.error('Balance Sheet fetch error:', error);
       toast.error('Failed to load Balance Sheet data');
       setBalanceSheetData(undefined);
     } finally {
-      setLoading(false);
+      if (isLatest()) setLoading(false);
     }
   };
   
-  const fetchStatementData = async (startDate: Date | undefined, endDate: Date | undefined, branch_sub_id: string, branch_id: string = 'all') => {
+  const fetchStatementData = async (startDate: Date | undefined, endDate: Date | undefined, branch_sub_id: string, branch_id: string = 'all', branch_group_id: string = 'all') => {
     // Validate dates before API call
     if (!startDate || !endDate) {
       toast.warning('Please select start and end dates');
@@ -231,24 +257,21 @@ const useFinancialStatement = () => {
       return;
     }
 
+    const request = ++statementRequest.current;
+    const isLatest = () => request === statementRequest.current;
     setLoading(true);
 
     try {
-      const variables: { startDate: string, endDate: string, branch_sub_id: string, branch_id: string } = {
+      const variables: { startDate: string, endDate: string, branch_sub_id: string, branch_id: string, branch_group_id: string } = {
         startDate: formattedStartDate,
         endDate: formattedEndDate,
         branch_sub_id,
-        branch_id
+        branch_id,
+        branch_group_id
       };
 
-      const response = await fetchWithRecache(`${process.env.NEXT_PUBLIC_API_GRAPHQL}`, {
-        method: 'POST',
-        headers: getAuthHeaders(),
-        body: JSON.stringify({
-          query: GET_INCOME_STATEMENT,
-          variables
-        }),
-      });
+      const response = await postStatementQuery(GET_INCOME_STATEMENT, variables);
+      if (!isLatest()) return;
 
       // Check for GraphQL errors
       if (response.errors && response.errors.length > 0) {
@@ -273,11 +296,12 @@ const useFinancialStatement = () => {
       setLessExpenseData(pivotData[4]);
       setIncomeTaxData(pivotData[5]);
     } catch (error) {
+      if (!isLatest()) return logSuperseded('Income Statement', error);
       console.error('Income Statement fetch error:', error);
       toast.error('Failed to load Income Statement data');
       clearStatementData();
     } finally {
-      setLoading(false);
+      if (isLatest()) setLoading(false);
     }
   };
 
@@ -289,7 +313,8 @@ const useFinancialStatement = () => {
     startDate: Date | undefined,
     endDate: Date | undefined,
     shouldShowBreakdown: boolean,
-    branch_id: string = 'all'
+    branch_id: string = 'all',
+    branch_group_id: string = 'all'
   ) => {
     // Validate dates before API call
     if (!startDate || !endDate) {
@@ -305,6 +330,8 @@ const useFinancialStatement = () => {
       return;
     }
 
+    const request = ++statementRequest.current;
+    const isLatest = () => request === statementRequest.current;
     // Use global loading to show full-page spinner (same UX as changing dates/branch)
     setLoading(true);
 
@@ -313,17 +340,12 @@ const useFinancialStatement = () => {
         startDate: formattedStartDate,
         endDate: formattedEndDate,
         show_breakdown: shouldShowBreakdown,
-        branch_id
+        branch_id,
+        branch_group_id
       };
 
-      const response = await fetchWithRecache(`${process.env.NEXT_PUBLIC_API_GRAPHQL}`, {
-        method: 'POST',
-        headers: getAuthHeaders(),
-        body: JSON.stringify({
-          query: GET_INCOME_STATEMENT_WITH_BREAKDOWN,
-          variables
-        }),
-      });
+      const response = await postStatementQuery(GET_INCOME_STATEMENT_WITH_BREAKDOWN, variables);
+      if (!isLatest()) return;
 
       // Check for GraphQL errors
       if (response.errors && response.errors.length > 0) {
@@ -369,12 +391,13 @@ const useFinancialStatement = () => {
         clearBreakdownData();
       }
     } catch (error) {
+      if (!isLatest()) return logSuperseded('Income Statement breakdown', error);
       console.error('Income Statement with breakdown fetch error:', error);
       toast.error('Failed to load Income Statement breakdown data');
       setShowBreakdown(false);
       clearBreakdownData();
     } finally {
-      setLoading(false);
+      if (isLatest()) setLoading(false);
     }
   };
 
@@ -390,7 +413,8 @@ const useFinancialStatement = () => {
     endDate: Date | undefined,
     branch_sub_id: string,
     show_breakdown: boolean = false,
-    branch_id: string = 'all'
+    branch_id: string = 'all',
+    branch_group_id: string = 'all'
   ) => {
     // Open blank window IMMEDIATELY (synchronous, during user click)
     const newWindow = window.open('', '_blank');
@@ -411,7 +435,8 @@ const useFinancialStatement = () => {
         endDate: moment(endDate).format('YYYY-MM-DD'),
         branch_sub_id,
         show_breakdown,
-        branch_id
+        branch_id,
+        branch_group_id
       };
 
       const response = await fetchWithRecache(`${process.env.NEXT_PUBLIC_API_GRAPHQL}`, {
