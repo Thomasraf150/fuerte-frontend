@@ -17,6 +17,8 @@ import { presetDates } from '@/utils/reportPeriod';
 import Decimal from 'decimal.js';
 import IncomeStatementTable from './IncomeStatementTable';
 import IncomeStatementBySubBranch from './IncomeStatementBySubBranch';
+import useCoa from '@/hooks/useCoa';
+import { OtherBranchNote, useOtherBranchAccounts } from '@/components/OtherBranchTag';
 import {
   calculateMonthlyTotals,
   calculateVarianceTotal,
@@ -41,7 +43,6 @@ interface IncomeStatementFormData {
 
 const IncomeStatementList: React.FC = () => {
   const { setValue, control } = useForm<IncomeStatementFormData>();
-  // const { onSubmitCoa, branchSubData } = useCoa();
   const { dataBranch, dataBranchGroup, dataBranchSub, fetchDataList, fetchBranchGroupList, fetchSubDataList, loadingBranches, loadingBranchGroups, loadingSubBranches } = useBranches();
 
   const {
@@ -180,6 +181,15 @@ const IncomeStatementList: React.FC = () => {
       setStartDate(undefined);
     }
   };
+
+  // Gold tags on other branches' accounts this branch posted to (Heidi, 2026-12-14).
+  const { coaDataAccount } = useCoa();
+  const { elsewhereOf, canOpen } = useOtherBranchAccounts(coaDataAccount, branchId, branchSubId, dataBranchSub);
+  const elsewhereCount = useMemo(
+    () => [isInterestIncomeData, isOtherRevenueData, lessExpenseData, directFinancingData, otherIncomeExpenseData, incomeTaxData]
+      .reduce((n, rows) => n + (rows ?? []).filter((r) => elsewhereOf(r.acctnumber)).length, 0),
+    [isInterestIncomeData, isOtherRevenueData, lessExpenseData, directFinancingData, otherIncomeExpenseData, incomeTaxData, elsewhereOf]
+  );
 
   // Extract month keys from data using utility function
   const monthKeys = useMemo(() => extractMonthKeys(isInterestIncomeData), [isInterestIncomeData]);
@@ -532,11 +542,14 @@ const IncomeStatementList: React.FC = () => {
                   Only accounts with entries from this selection in these months are listed.
                 </p>
               )}
+              <OtherBranchNote count={elsewhereCount} canOpen={canOpen} className="mb-3" />
 
               {/* ═══════════ MAIN SECTIONS (AGGREGATED) ═══════════ */}
 
               {/* Interest Income */}
               <IncomeStatementTable
+                elsewhereOf={elsewhereOf}
+                canOpen={canOpen}
                 data={isInterestIncomeData}
                 monthKeys={monthKeys}
                 monthlyTotals={sectionTotals.intInc}
@@ -547,6 +560,8 @@ const IncomeStatementList: React.FC = () => {
 
               {/* Other Revenue */}
               <IncomeStatementTable
+                elsewhereOf={elsewhereOf}
+                canOpen={canOpen}
                 data={isOtherRevenueData}
                 monthKeys={monthKeys}
                 monthlyTotals={sectionTotals.othRevenue}
@@ -563,6 +578,8 @@ const IncomeStatementList: React.FC = () => {
 
               {/* Less Expense */}
               <IncomeStatementTable
+                elsewhereOf={elsewhereOf}
+                canOpen={canOpen}
                 data={lessExpenseData}
                 monthKeys={monthKeys}
                 monthlyTotals={sectionTotals.lessExpense}
@@ -572,6 +589,8 @@ const IncomeStatementList: React.FC = () => {
 
               {/* Direct Financing Cost */}
               <IncomeStatementTable
+                elsewhereOf={elsewhereOf}
+                canOpen={canOpen}
                 data={directFinancingData}
                 monthKeys={monthKeys}
                 monthlyTotals={sectionTotals.directFin}
@@ -588,6 +607,8 @@ const IncomeStatementList: React.FC = () => {
 
               {/* Other Income/Expense */}
               <IncomeStatementTable
+                elsewhereOf={elsewhereOf}
+                canOpen={canOpen}
                 data={otherIncomeExpenseData}
                 monthKeys={monthKeys}
                 monthlyTotals={sectionTotals.othIncExpense}
@@ -604,6 +625,8 @@ const IncomeStatementList: React.FC = () => {
 
               {/* Income Tax */}
               <IncomeStatementTable
+                elsewhereOf={elsewhereOf}
+                canOpen={canOpen}
                 data={incomeTaxData}
                 monthKeys={monthKeys}
                 monthlyTotals={sectionTotals.incomeTax}

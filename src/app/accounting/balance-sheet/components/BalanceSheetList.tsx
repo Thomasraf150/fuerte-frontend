@@ -1,8 +1,7 @@
 "use client";
 
 import { SkeletonBlock } from '@/components/LoadingStates';
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import Link from 'next/link';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Card, CardBody } from '@/components/Card';
 import { useForm, SubmitHandler, Controller } from 'react-hook-form';
 import CustomDatatable from '@/components/CustomDatatable';
@@ -10,7 +9,8 @@ import ReactSelect from '@/components/ReactSelect';
 import useFinancialStatement from '@/hooks/useFinancialStatement';
 import { GitBranch, SkipBack } from 'react-feather';
 import { showConfirmationModal } from '@/components/ConfirmationModal';
-import { DataLoanProceedList, DataAccBalanceSheet, DataChartOfAccountList } from '@/utils/DataTypes';
+import { DataLoanProceedList, DataAccBalanceSheet } from '@/utils/DataTypes';
+import { Elsewhere, OtherBranchNote, OtherBranchTag, useOtherBranchAccounts } from '@/components/OtherBranchTag';
 import DatePicker from 'react-datepicker';
 import "react-datepicker/dist/react-datepicker.css";
 import '../styles.css';
@@ -32,40 +32,17 @@ const BS_SECTIONS = [
   { title: 'EQUITY', key: 'equity', totalLabel: 'TOTAL EQUITY', totalKey: 'total_equity', rule: 'subtotal' },
 ] as const;
 
-/** The Chart of Accounts owner of an account the picked branch posted to but does not own. */
-type Elsewhere = { id: string; subId: string; where: string };
-
 /**
  * One account line: parents (level 0) bold, sub-accounts indented 16px per level and regular.
- * An account owned by another branch carries a gold margin note linking to the account, so
- * Accounting can review the entries (Heidi, 2026-12-14). Not printed. Only the Owner may open
- * another branch's account (AccountDetailQuery answers "not found" to anyone else), so for
- * everyone else the note is plain text, not a link.
+ * An account another branch owns carries the gold OtherBranchTag (Heidi, 2026-12-14).
  */
-const TAG_CLASS = 'no-print ml-2 inline-flex items-center rounded-sm border-l-2 border-accent bg-accent/10 px-1.5 py-0.5 align-middle text-[11px] font-medium text-[#8A6312] dark:text-accent'; // #8A6312 = BRAND.accentText (gold readable on white)
-
 const AccountRow: React.FC<{ account: any; level: 0 | 1 | 2; elsewhere?: Elsewhere; canOpen?: boolean }> = ({ account, level, elsewhere, canOpen }) => {
   const weight = level === 0 ? 'font-semibold' : '';
   return (
     <tr className="hover:bg-whiten dark:hover:bg-meta-4">
       <td className={`${rt.tdPin} ${weight}`} style={indent(level)}>
         {account.account_name}
-        {elsewhere && canOpen && (
-          <Link
-            href={`/accounting/coa/${elsewhere.id}`}
-            className={`${TAG_CLASS} hover:bg-accent/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40`}
-           
-            title={`This account belongs to ${elsewhere.where}. Open it to see its entries.`}
-            aria-label={`${account.account_name} belongs to ${elsewhere.where}. Open the account.`}
-          >
-            {elsewhere.where}&rsquo;s account
-          </Link>
-        )}
-        {elsewhere && !canOpen && (
-          <span className={TAG_CLASS} title={`This account belongs to ${elsewhere.where}.`}>
-            {elsewhere.where}&rsquo;s account
-          </span>
-        )}
+        <OtherBranchTag accountName={account.account_name} elsewhere={elsewhere} canOpen={!!canOpen} />
       </td>
       <td className={`${rt.td} text-body dark:text-bodydark`}>{account.number}</td>
       <td className={`${rt.tdNum} ${weight}`}>{formatCurrency(account.balance)}</td>
@@ -100,41 +77,18 @@ const BalanceSheetList: React.FC = () => {
   const isOwner = useStore(useAuthStore, (state) => state.user?.role?.code === 'OWN');
   const isScoped = !isOwner || branchGroupId !== 'all' || branchId !== 'all' || branchSubId !== 'all';
 
-  // Account number -> its Chart of Accounts branch. Numbers are unique and are what the sheet's
-  // rows carry (the procedures group by number). A blank branch is company-wide: left out.
-  const ownerByNumber = useMemo(() => {
-    const map = new Map<string, Elsewhere>();
-    const walk = (accounts?: DataChartOfAccountList[]) => accounts?.forEach((a) => {
-      if (a.branch_sub_id) {
-        map.set(String(a.number), { id: String(a.id), subId: String(a.branch_sub_id), where: a.branch_sub?.name ?? 'another branch' });
-      }
-      walk(a.subAccounts);
-    });
-    walk(coaDataAccount);
-    return map;
-  }, [coaDataAccount]);
-
-  // The sub-branches of the one branch picked; null for a group or the whole company (nothing to mark).
-  const pickedSubIds = useMemo(() => {
-    if (branchId === 'all' || !branchSubId) return null;
-    if (branchSubId !== 'all') return new Set([branchSubId]);
-    return dataBranchSub ? new Set(dataBranchSub.map((s) => String(s.id))) : null;
-  }, [branchId, branchSubId, dataBranchSub]);
-
-  const elsewhereOf = useCallback((account: any): Elsewhere | undefined => {
-    const owner = pickedSubIds ? ownerByNumber.get(String(account.number)) : undefined;
-    return owner && !pickedSubIds!.has(owner.subId) ? owner : undefined;
-  }, [pickedSubIds, ownerByNumber]);
+  const { elsewhereOf: ownerOf } = useOtherBranchAccounts(coaDataAccount, branchId, branchSubId, dataBranchSub);
+  const elsewhereOf = (account: any) => ownerOf(account.number);
 
   const elsewhereCount = useMemo(() => {
     let count = 0;
     const walk = (rows?: any[]) => rows?.forEach((row) => {
-      if (elsewhereOf(row)) count += 1;
+      if (ownerOf(row.number)) count += 1;
       walk(row.subAccounts);
     });
     BS_SECTIONS.forEach(({ key }) => walk(balanceSheetData?.[key]));
     return count;
-  }, [balanceSheetData, elsewhereOf]);
+  }, [balanceSheetData, ownerOf]);
 
   // Opens on "All Main Branches" in the pickers too, so what is shown is what is picked.
   useEffect(() => {
@@ -357,16 +311,7 @@ const BalanceSheetList: React.FC = () => {
                   Only this selection&apos;s own accounts and the accounts it posted to are listed.
                 </p>
               )}
-              {!loading && elsewhereCount > 0 && (
-                <p className="no-print mt-2 border-l-2 border-accent bg-accent/10 px-3 py-2 text-xs text-black dark:text-white">
-                  {elsewhereCount === 1 ? '1 account' : `${elsewhereCount} accounts`} listed below{' '}
-                  {elsewhereCount === 1 ? 'belongs' : 'belong'} to another branch, but this branch posted to{' '}
-                  {elsewhereCount === 1 ? 'it' : 'them'}.{' '}
-                  {isOwner && <>Open a gold tag to see that account&apos;s entries. </>}
-                  If an account really is this branch&apos;s, change its Branch with Edit in Chart of Accounts;
-                  if not, check that this branch&apos;s entries belong on it.
-                </p>
-              )}
+              {!loading && <OtherBranchNote count={elsewhereCount} canOpen={isOwner} className="mt-2" />}
               <div className={`${rt.wrap} mt-4`}>
                 {loading ? (
                   <SkeletonBlock rows={6} label="Loading balance sheet…" />

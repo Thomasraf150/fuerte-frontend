@@ -6,6 +6,7 @@ import { IncomeStatementRow } from '@/hooks/useFinancialStatement';
 import { formatAmount, DecimalValue } from '../utils/incomeStatementCalculations';
 import { parseFinancialAmount } from '@/utils/financial';
 import { rt, indent } from '@/components/ReportTable';
+import { Elsewhere, OtherBranchTag } from '@/components/OtherBranchTag';
 
 interface IncomeStatementTableProps {
   data: IncomeStatementRow[] | undefined;
@@ -18,6 +19,10 @@ interface IncomeStatementTableProps {
   showHeader?: boolean;
   /** Optional summary rows to show after section total */
   summaryRows?: SummaryRow[];
+  /** Another branch that owns this account number, when one branch is picked (gold tag). */
+  elsewhereOf?: (acctnumber: unknown) => Elsewhere | undefined;
+  /** The tag links to the account (Owner only). */
+  canOpen?: boolean;
 }
 
 interface SummaryRow {
@@ -41,6 +46,8 @@ const IncomeStatementTable: React.FC<IncomeStatementTableProps> = ({
   totalLabel,
   showHeader = false,
   summaryRows = [],
+  elsewhereOf,
+  canOpen = false,
 }) => {
   const parseAmount = (val: any): DecimalValue => parseFinancialAmount(val);
 
@@ -77,6 +84,7 @@ const IncomeStatementTable: React.FC<IncomeStatementTableProps> = ({
                     style={indent(isHeader ? 0 : 1)}
                   >
                     {row.AccountName}
+                    {!isHeader && <OtherBranchTag accountName={String(row.AccountName ?? '')} elsewhere={elsewhereOf?.(row.acctnumber)} canOpen={canOpen} />}
                   </td>
                   {monthKeys.map((month) => (
                     <td key={month} className={`${rt.tdNum} min-w-[120px]`}>
