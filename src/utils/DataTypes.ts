@@ -681,6 +681,9 @@ export interface BorrLoanRowData {
   bank_id: string;
   check_no: string;
   is_closed: string;
+  /** Late-payment penalty rule (getLoanSchedule only): paid on/after this date, more than penalty_grace_days late. */
+  penalty_from?: string | null;
+  penalty_grace_days?: number | null;
   loan_product: DataRowLoanProducts;
   loan_details: DataRowLoanDetails[];
   loan_schedules: DataRowLoanSchedules[];

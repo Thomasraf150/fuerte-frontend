@@ -13,9 +13,10 @@ interface BorrInfoProps {
   onSubmitOthCollectionPayment: (d: OtherCollectionFormValues, l: string) => Promise<{ success: boolean; error?: string; data?: any }>;
   fnReversePayment: (d: any, l: string) => Promise<{ success: boolean; error?: string; data?: any }>;
   paymentLoading: boolean;
+  onPostSeveral?: (loanId: string, scheduleIds: string[], date: string) => Promise<{ success: boolean; error?: string; data?: any }>;
 }
 
-const PaymentScheduleForm: React.FC<BorrInfoProps> = ({ singleData, handleShowForm, onSubmitCollectionPayment, onSubmitOthCollectionPayment, fnReversePayment, paymentLoading }) => {
+const PaymentScheduleForm: React.FC<BorrInfoProps> = ({ singleData, handleShowForm, onSubmitCollectionPayment, onSubmitOthCollectionPayment, fnReversePayment, paymentLoading, onPostSeveral }) => {
   const [activeTab, setActiveTab] = useState<number>();
 
   useEffect(() => {
@@ -42,7 +43,7 @@ const PaymentScheduleForm: React.FC<BorrInfoProps> = ({ singleData, handleShowFo
                 }
               />
             }
-            fnReversePayment={fnReversePayment} loanSingleData={singleData} onSubmitCollectionPayment={onSubmitCollectionPayment} onSubmitOthCollectionPayment={onSubmitOthCollectionPayment} paymentLoading={paymentLoading} />
+            fnReversePayment={fnReversePayment} loanSingleData={singleData} onSubmitCollectionPayment={onSubmitCollectionPayment} onSubmitOthCollectionPayment={onSubmitOthCollectionPayment} paymentLoading={paymentLoading} onPostSeveral={onPostSeveral} />
         </>
       )}
     </div>

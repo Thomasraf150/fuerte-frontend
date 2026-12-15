@@ -13,7 +13,7 @@ import { fetchWithRecache } from '@/utils/helper';
 import { usePagination } from '@/hooks/usePagination';
 
 const usePaymentPosting = () => {
-  const { LOANS_LIST_QUERY, GET_LOAN_SCHEDULE, PROCESS_COLLECTION_PAYMENT, PROCESS_COLLECTION_OTHER_PAYMENT, PROCESS_REMOVE_POSTED_PAYMENT } = PaymentPostingQueryMutation;
+  const { LOANS_LIST_QUERY, GET_LOAN_SCHEDULE, PROCESS_COLLECTION_PAYMENT, PROCESS_COLLECTION_OTHER_PAYMENT, PROCESS_REMOVE_POSTED_PAYMENT, POST_SEVERAL_INSTALLMENTS } = PaymentPostingQueryMutation;
 
   const [loanScheduleList, setLoanScheduleList] = useState<BorrLoanRowData>();
   const [paymentLoading, setPaymentLoading] = useState<boolean>(false);
@@ -242,6 +242,45 @@ const usePaymentPosting = () => {
     }
   };
 
+  /**
+   * Pay several (2026-12-14): post the ticked installments, oldest first, all or nothing. The server
+   * re-checks every rule and names the signed-in user as the poster (no user_id is sent).
+   */
+  const onPostSeveral = async (loan_id: string, loan_schedule_ids: string[], collection_date: string) => {
+    setPaymentLoading(true);
+    try {
+      const response = await fetchWithRecache(`${process.env.NEXT_PUBLIC_API_GRAPHQL}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          query: POST_SEVERAL_INSTALLMENTS,
+          variables: { input: { loan_id, loan_schedule_ids, collection_date } },
+        }),
+      });
+
+      if (response.errors) {
+        toast.error(response.errors[0].message);
+        return { success: false, error: response.errors[0].message };
+      }
+
+      const result = response.data?.postSeveralInstallments;
+      if (!result?.status) {
+        toast.error(result?.message || 'The payments could not be posted.');
+        return { success: false, error: result?.message };
+      }
+
+      toast.success(result.message);
+      await fetchLoanSchedule(loan_id);
+      return { success: true, data: result };
+    } catch (error) {
+      const errorMessage = error instanceof Error ? error.message : 'Network error occurred';
+      toast.error(errorMessage);
+      return { success: false, error: errorMessage };
+    } finally {
+      setPaymentLoading(false);
+    }
+  };
+
    // Fetch data on component mount if id exists
   useEffect(() => {
   }, []);
@@ -278,7 +317,8 @@ const usePaymentPosting = () => {
     fetchLoanSchedule,
     loanScheduleList,
     onSubmitOthCollectionPayment,
-    fnReversePayment
+    fnReversePayment,
+    onPostSeveral
   };
 };
 

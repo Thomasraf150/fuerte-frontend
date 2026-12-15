@@ -7,7 +7,12 @@ import { formatNumber } from '@/utils/formatNumber';
 import { addAmounts } from '@/utils/financial';
 import { formatDate } from '@/utils/formatDate';
 import { loanStatus, formatNumberComma } from '@/utils/helper';
-import { CreditCard, RefreshCcw, Save, RotateCw } from 'react-feather';
+import { CreditCard, RefreshCcw, Save, RotateCw, CheckSquare } from 'react-feather';
+import { longDay, peso } from '@/utils/scheduleRowState';
+import { StatusBadge } from '@/components/StatusBadge';
+import { usePaySeveral } from './PaySeveral/usePaySeveral';
+import PaySeveralPanel from './PaySeveral/PaySeveralPanel';
+import PaySeveralConfirm from './PaySeveral/PaySeveralConfirm';
 import useLoans from '@/hooks/useLoans';
 import PaymentCollectionForm from './Form/PaymentCollectionForm';
 import OtherPaymentForm from './Form/OtherPaymentForm';
@@ -23,9 +28,14 @@ interface OMProps {
   paymentLoading: boolean;
   /** The summary card's title bar (CardHeader), supplied by PaymentScheduleForm. */
   header?: React.ReactNode;
+  /** Pay several (2026-12-14): post the ticked installments, oldest first, all or nothing. */
+  onPostSeveral?: (loanId: string, scheduleIds: string[], date: string) => Promise<{ success: boolean; error?: string; data?: any }>;
 }
 
-const LoanDetails: React.FC<OMProps> = ({ header, loanSingleData, onSubmitCollectionPayment, onSubmitOthCollectionPayment, fnReversePayment, paymentLoading }) => {
+/** A ticked row under Pay several: olive tint and bar, the same shape as the overdue / next-due markers. */
+const TICKED_MARKER = 'bg-primary/5 before:absolute before:inset-y-0 before:left-0 before:w-1 before:bg-primary';
+
+const LoanDetails: React.FC<OMProps> = ({ header, loanSingleData, onSubmitCollectionPayment, onSubmitOthCollectionPayment, fnReversePayment, paymentLoading, onPostSeveral }) => {
 
   const [selectedMoSched, setSelectedMoSched] = useState<BorrLoanRowData>();
   const [selectedMoSchedOthPay, setSelectedMoSchedOthPay] = useState<BorrLoanRowData>();
@@ -81,6 +91,32 @@ const LoanDetails: React.FC<OMProps> = ({ header, loanSingleData, onSubmitCollec
     setSelectedUdiSched(udiData);
   }
 
+  // Pay several (Heidi, 2026-12-14; approved mockup design-shots-2026-12-14-pay-several).
+  const penaltyRule = loanSingleData?.penalty_from
+    ? { from: String(loanSingleData.penalty_from), graceDays: Number(loanSingleData.penalty_grace_days ?? 15) }
+    : null;
+  const pay = usePaySeveral(loanSingleData?.loan_schedules, rowViews, udiByInstallment, penaltyRule);
+  const [confirming, setConfirming] = useState(false);
+  const tickableRows = useMemo(() => new Set(pay.indexes), [pay.indexes]);
+  const canPaySeveral = Boolean(onPostSeveral) && String(loanSingleData?.is_closed ?? '0') !== '1'
+    && (pay.indexes.length > 0 || pay.blockedAt !== null);
+  const dueOf = (i: number | null | undefined) => (i == null ? '' : String(loanSingleData?.loan_schedules?.[i]?.due_date ?? '').slice(0, 10));
+  const shortDay = (ymd: string) => (ymd ? longDay(ymd).replace(/, \d{4}$/, '') : '');
+
+  const startPaySeveral = () => {
+    setSelectedMoSched(undefined);
+    setSelectedMoSchedOthPay(undefined);
+    pay.open();
+  };
+
+  const confirmPaySeveral = async () => {
+    if (!onPostSeveral || !loanSingleData) return;
+    const ids = pay.ticked.map((i) => String(loanSingleData.loan_schedules[i].id));
+    const result = await onPostSeveral(String(loanSingleData.id), ids, pay.datePaid);
+    setConfirming(false);
+    if (result.success) pay.close();
+  };
+
   const handleReversePayment = async (row: any) => {
     const result = await fnReversePayment(row, String(loanSingleData?.id));
 
@@ -124,6 +160,24 @@ const LoanDetails: React.FC<OMProps> = ({ header, loanSingleData, onSubmitCollec
               <CardHeader
                 as="h4"
                 title={<><span className="font-semibold">Loan Ref:</span> {loanSingleData?.loan_ref}</>}
+                actions={canPaySeveral ? (
+                  <>
+                    {pay.on && (
+                      <span className="text-sm tabular-nums text-body dark:text-bodydark" aria-live="polite">
+                        <b className="text-primary dark:text-olive-300">{pay.ticked.length}</b> ticked
+                      </span>
+                    )}
+                    <Button
+                      variant={pay.on ? 'primary' : 'secondary'}
+                      aria-pressed={pay.on}
+                      onClick={pay.on ? pay.close : startPaySeveral}
+                      disabled={paymentLoading}
+                    >
+                      <CheckSquare size={16} aria-hidden="true" />
+                      Pay multiple
+                    </Button>
+                  </>
+                ) : undefined}
               />
               <ScheduleSummary views={rowViews} rows={loanSingleData?.loan_schedules} />
 
@@ -146,20 +200,40 @@ const LoanDetails: React.FC<OMProps> = ({ header, loanSingleData, onSubmitCollec
                 const view = rowViews[i];
                 const paid = view?.state === 'paid';
                 const carried = Number(item?.carried_penalty ?? 0) > 0 ? String(item?.carried_penalty) : null;
+                const ticked = pay.on && pay.tickedSet.has(i);
                 return (
+                <React.Fragment key={i}>
                 <div
-                  className={`relative grid grid-cols-2 sm:grid-cols-[minmax(100px,auto)_minmax(100px,auto)_minmax(80px,auto)_1fr] gap-2 sm:gap-4 border-t border-stroke px-2 sm:px-4 py-2 dark:border-strokedark md:px-6 ${ROW_MARKER[view?.state ?? 'upcoming']}`}
-                  key={i}
+                  className={`relative grid grid-cols-2 sm:grid-cols-[minmax(100px,auto)_minmax(100px,auto)_minmax(80px,auto)_1fr] gap-2 sm:gap-4 border-t border-stroke px-2 sm:px-4 py-2 dark:border-strokedark md:px-6 ${ticked ? TICKED_MARKER : ROW_MARKER[view?.state ?? 'upcoming']}`}
                 >
+                  <div className="flex items-center gap-1">
+                  {pay.on && (
+                    tickableRows.has(i) ? (
+                      <label className="-my-2 -ml-2 flex h-12 w-12 shrink-0 cursor-pointer items-center justify-center sm:-ml-3 lg:h-10 lg:w-10">
+                        <input
+                          type="checkbox"
+                          className="h-5 w-5 cursor-pointer accent-primary"
+                          checked={pay.tickedSet.has(i)}
+                          onChange={(e) => pay.toggleRow(i, e.target.checked)}
+                          aria-label={`Pay the installment due ${longDay(dueOf(i))}`}
+                        />
+                      </label>
+                    ) : <span className="-ml-2 w-12 shrink-0 sm:-ml-3 lg:w-10" aria-hidden="true" />
+                  )}
                   <div className="flex flex-col justify-center gap-1">
                     <p className={`text-xs sm:text-sm tabular-nums ${paid ? 'text-body dark:text-bodydark' : 'text-black dark:text-white'}`}>{item?.due_date}</p>
-                    {view && <ScheduleRowStatus view={view} />}
+                    {ticked
+                      ? pay.lateSet.has(i)
+                        ? <StatusBadge tone="danger">Late · penalty</StatusBadge>
+                        : <StatusBadge tone="approved">{pay.dateOk ? `Will post · ${shortDay(pay.datePaid)}` : 'Will post'}</StatusBadge>
+                      : view && <ScheduleRowStatus view={view} />}
                     {carried && (
                       <p className="text-xs font-medium text-[#8A5A00] dark:text-warning tabular-nums">
                         Penalty due ₱{formatNumberComma(Number(carried))}
                         <span className="font-normal text-body dark:text-bodydark"> · charged at last due</span>
                       </p>
                     )}
+                  </div>
                   </div>
                   <div className="hidden sm:flex items-center justify-end">
                     {/* What is still due, as the server sends it: 0.00 once paid -- the zero staff check after
@@ -174,7 +248,12 @@ const LoanDetails: React.FC<OMProps> = ({ header, loanSingleData, onSubmitCollec
                     </p>
                   </div>
 
-                  {/* Button Group */}
+                  {/* Button Group. Under Pay several the row's own actions step aside: one task at a time. */}
+                  {pay.on ? (
+                    <div className="hidden items-center justify-end text-sm text-primary sm:flex dark:text-olive-300">
+                      {ticked ? 'Paid in full' : ''}
+                    </div>
+                  ) : (
                   <div className="col-span-2 flex flex-wrap justify-end gap-2 sm:col-span-1">
                     <Button
                       variant="secondary"
@@ -235,14 +314,54 @@ const LoanDetails: React.FC<OMProps> = ({ header, loanSingleData, onSubmitCollec
                     </Button>
                     )}
                   </div>
+                  )}
                 </div>
+                {/* Where the ticked installments end: the balance the loan is left with. */}
+                {pay.on && i === pay.lastTickedIndex && (
+                  <div
+                    role="note"
+                    className="flex min-h-9 flex-wrap items-center justify-between gap-x-3 border-t-2 border-dashed border-accent bg-[#FFFBF0] px-2 py-1.5 text-xs sm:px-4 md:px-6 dark:bg-[#3B3020]"
+                  >
+                    <span className="font-bold tracking-[0.18em] text-[#8A6312] dark:text-[#E9BE60]">{pay.verdict.kind === 'none' ? 'AFTER POSTING' : 'NR BALANCE'}</span>
+                    <span className="font-semibold tabular-nums text-black dark:text-white">Balance after posting {peso(pay.afterCents)}</span>
+                  </div>
+                )}
+                </React.Fragment>
                 );
               })}
             </Card>
           </div>
 
-        {/* Second Column - Payment Form */}
-        {(selectedMoSched || selectedMoSchedOthPay) && (
+        {/* Second Column - Pay several, or a payment form */}
+        {pay.on && (
+          <div className="sticky bottom-0 z-30 2xl:bottom-auto 2xl:top-4 2xl:self-start">
+            <PaySeveralPanel
+              state={pay}
+              blockedDue={pay.blockedAt !== null ? dueOf(pay.blockedAt) : null}
+              posting={paymentLoading}
+              graceDays={penaltyRule?.graceDays ?? 15}
+              onPost={() => setConfirming(true)}
+            />
+          </div>
+        )}
+        {confirming && pay.ticked.length > 0 && (
+          <PaySeveralConfirm
+            count={pay.ticked.length}
+            firstDue={dueOf(pay.ticked[0])}
+            lastDue={dueOf(pay.lastTickedIndex)}
+            datePaid={pay.datePaid}
+            collectedCents={pay.collectedCents}
+            interestCents={pay.interestCents}
+            afterCents={pay.afterCents}
+            lateCount={pay.lateSet.size}
+            borrower={`${loanSingleData?.borrower?.lastname ?? ''}, ${loanSingleData?.borrower?.firstname ?? ''}`}
+            loanRef={String(loanSingleData?.loan_ref ?? '')}
+            posting={paymentLoading}
+            onConfirm={confirmPaySeveral}
+            onCancel={() => setConfirming(false)}
+          />
+        )}
+        {!pay.on && (selectedMoSched || selectedMoSchedOthPay) && (
         <div>
           {selectedMoSched && (
             <div className={`${selectedMoSched ? 'fade-in' : 'fade-out'}`}>

@@ -93,6 +93,8 @@ const GET_LOAN_SCHEDULE: string = `
   getLoanSchedule(input: $input){
     id
     loan_ref
+    penalty_from
+    penalty_grace_days
     loan_proceeds
     pn_amount
     monthly
@@ -149,6 +151,7 @@ const GET_LOAN_SCHEDULE: string = `
       due_date
       paid_amount
       carried_penalty
+      is_deleted
       loan_payments {
         description
         amount
@@ -193,12 +196,24 @@ const PROCESS_REMOVE_POSTED_PAYMENT: string = `
   }
 `;
 
+// Pay several (2026-12-14): the oldest unpaid installments posted in full, all or nothing.
+const POST_SEVERAL_INSTALLMENTS: string = `
+  mutation PostSeveralInstallments($input: PostSeveralInstallmentsInput!){
+    postSeveralInstallments(input: $input){
+      status
+      message
+      posted
+    }
+  }
+`;
+
 const PaymentPostingQueryMutation = {
   LOANS_LIST_QUERY,
   GET_LOAN_SCHEDULE,
   PROCESS_COLLECTION_PAYMENT,
   PROCESS_COLLECTION_OTHER_PAYMENT,
-  PROCESS_REMOVE_POSTED_PAYMENT
+  PROCESS_REMOVE_POSTED_PAYMENT,
+  POST_SEVERAL_INSTALLMENTS
 };
 
 export default PaymentPostingQueryMutation;
