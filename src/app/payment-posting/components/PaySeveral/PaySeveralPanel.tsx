@@ -22,6 +22,17 @@ interface Props {
   onPost: () => void;
 }
 
+const WARN = 'bg-[#FBEFD2] text-[#6B4C0E] dark:bg-[#3B3020] dark:text-[#E9BE60]';
+/** "54 more installments that are not due yet"; on a schedule out of date order, "3 more installments, 2 of them not due yet". */
+const moreNeeded = (count: number, notDue: number) => {
+  const more = count === 1 ? '1 more installment' : `${count} more installments`;
+  if (notDue < count) return `${more}, ${notDue} of them not due yet`;
+  return `${more} that ${count === 1 ? 'is' : 'are'} not due yet`;
+};
+const includeLabel = (count: number, notDue: number) => (
+  notDue < count ? `Include ${count} more, ${notDue} not yet due` : `Include ${count} not yet due`
+);
+
 /**
  * The typed or pasted NR balance with commas as you type, as ATM Collections' amount boxes do
  * (typedAmount; Raf, 2026-12-15). The cursor stays after the same digit, so fixing a digit in the
@@ -38,12 +49,26 @@ function withCommasKeepCaret(input: HTMLInputElement): string {
   return next;
 }
 
-const Verdict: React.FC<{ verdict: BalanceVerdict }> = ({ verdict }) => {
+/**
+ * How the not-due line opens: why fewer are ticked than the balance asks for. Nothing, once staff
+ * have ticked past the due ones themselves (ticking did not stop there).
+ */
+const stoppedAt = (ticked: number, due: number) => {
+  if (ticked > due) return '';
+  return ticked === 0 ? 'Nothing is ticked, the next installment is not due yet: ' : 'Ticking stopped, the next installment is not due yet: ';
+};
+
+/**
+ * `onInclude` is the one place the screen ticks installments that are not due yet for staff: typing
+ * the balance stops at the last one already due (Raf, 2026-12-16), and this button, which names how
+ * many, is staff's own step past it. The same on a loan where nothing is due yet.
+ */
+const Verdict: React.FC<{ verdict: BalanceVerdict; lead: string; busy: boolean; onInclude: () => void }> = ({ verdict, lead, busy, onInclude }) => {
   const line = (tone: 'ok' | 'warn' | 'bad', text: React.ReactNode) => {
     const Icon = tone === 'ok' ? CheckCircle : AlertTriangle;
     const cls = tone === 'ok'
       ? 'bg-success/10 text-success dark:text-[#7FC79A]'
-      : tone === 'warn' ? 'bg-[#FBEFD2] text-[#6B4C0E] dark:bg-[#3B3020] dark:text-[#E9BE60]' : 'bg-danger/10 text-danger dark:text-[#F2988E]';
+      : tone === 'warn' ? WARN : 'bg-danger/10 text-danger dark:text-[#F2988E]';
     return (
       <p role="status" className={`flex items-start gap-2 rounded-lg px-3 py-2 text-sm font-medium ${cls}`}>
         <Icon size={16} className="mt-0.5 shrink-0" aria-hidden="true" />
@@ -53,6 +78,18 @@ const Verdict: React.FC<{ verdict: BalanceVerdict }> = ({ verdict }) => {
   };
   switch (verdict.kind) {
     case 'match': return line('ok', <>Matches the NR file balance of <b className="tabular-nums">{peso(verdict.nrCents)}</b></>);
+    case 'notDue': return (
+      <div className="flex flex-col gap-2">
+        {line('warn', <>
+          {lead}<b className="tabular-nums">{peso(verdict.afterCents)}</b> left.
+          {' '}The NR file balance needs <b>{moreNeeded(verdict.count, verdict.notDue)}</b>{' '}
+          ({verdict.count === 1 ? 'due' : 'through'} {longDay(verdict.throughDue)}).
+        </>)}
+        <Button variant="secondary" onClick={onInclude} disabled={busy} className="w-full 2xl:w-auto 2xl:self-start">
+          {includeLabel(verdict.count, verdict.notDue)}
+        </Button>
+      </div>
+    );
     case 'above': return line('warn', <>Lands at <b className="tabular-nums">{peso(verdict.afterCents)}</b>. Post the other <b className="tabular-nums">{peso(verdict.leftCents)}</b> on the next installment with Proceed to Pay.</>);
     case 'below': return line('warn', <>That is <b className="tabular-nums">{peso(verdict.belowCents)}</b> below the NR file balance. Untick the newest ones until it matches.</>);
     case 'tooHigh': return line('bad', <>That is more than the balance now (<b className="tabular-nums">{peso(verdict.nowCents)}</b>). Check the NR file.</>);
@@ -104,7 +141,7 @@ const PaySeveralPanel: React.FC<Props> = ({ state, blockedDue, posting, graceDay
           <PaySeveralDateField state={state} />
         </div>
         <p id="pay-several-help" className="hidden text-sm text-body 2xl:block dark:text-bodydark">
-          Type the client&apos;s balance and the oldest installments are ticked for you. You can also tick rows yourself.
+          Type the client&apos;s balance and the oldest installments are ticked for you, up to the last one already due. You can also tick rows yourself.
         </p>
 
         <PaySeveralDateNote state={state} graceDays={graceDays} />
@@ -125,7 +162,17 @@ const PaySeveralPanel: React.FC<Props> = ({ state, blockedDue, posting, graceDay
           </div>
         </dl>
 
-        <Verdict verdict={state.verdict} />
+        <Verdict verdict={state.verdict} lead={stoppedAt(n, state.dueN)} busy={posting} onInclude={state.includeNotDue} />
+
+        {state.aheadFirstDue && (
+          <p id="pay-several-ahead-note" role="status" className={`flex items-start gap-2 rounded-lg px-3 py-2 text-sm font-medium ${WARN}`}>
+            <AlertTriangle size={16} className="mt-0.5 shrink-0" aria-hidden="true" />
+            <span>
+              <b>{state.aheadSet.size} of the {n} ticked {state.aheadSet.size === 1 ? 'is' : 'are'} not due yet</b> (from {longDay(state.aheadFirstDue)}).
+              {' '}Posting records {state.aheadSet.size === 1 ? 'it' : 'them'} as paid ahead.
+            </span>
+          </p>
+        )}
 
         <ul className="hidden list-disc space-y-1 pl-5 text-sm text-body 2xl:block dark:text-bodydark">
           <li>Makes <b className="text-black dark:text-white">{n}</b> Cash Receipts {n === 1 ? 'entry' : 'entries'}, each dated {state.dateOk ? longDay(state.datePaid) : '…'}.</li>

@@ -13,7 +13,7 @@ interface BorrInfoProps {
   onSubmitOthCollectionPayment: (d: OtherCollectionFormValues, l: string) => Promise<{ success: boolean; error?: string; data?: any }>;
   fnReversePayment: (d: any, l: string) => Promise<{ success: boolean; error?: string; data?: any }>;
   paymentLoading: boolean;
-  onPostSeveral?: (loanId: string, scheduleIds: string[], date: string) => Promise<{ success: boolean; error?: string; data?: any }>;
+  onPostSeveral?: (loanId: string, scheduleIds: string[], date: string, payAhead?: boolean) => Promise<{ success: boolean; error?: string; data?: any }>;
 }
 
 const PaymentScheduleForm: React.FC<BorrInfoProps> = ({ singleData, handleShowForm, onSubmitCollectionPayment, onSubmitOthCollectionPayment, fnReversePayment, paymentLoading, onPostSeveral }) => {

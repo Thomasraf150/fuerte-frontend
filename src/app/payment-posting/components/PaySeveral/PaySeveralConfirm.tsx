@@ -20,6 +20,9 @@ interface Props {
   afterCents: number;
   /** Ticked installments the server will charge a late-payment penalty on, for this date. */
   lateCount: number;
+  /** Ticked installments that are not due yet (posted as paid ahead), and the first one's due date. */
+  aheadCount: number;
+  aheadFirstDue: string | null;
   borrower: string;
   loanRef: string;
   posting: boolean;
@@ -95,6 +98,9 @@ const PaySeveralConfirm: React.FC<Props> = (p) => {
             {row('of which interest', peso(p.interestCents))}
             {row('Late-payment penalty', p.lateCount > 0
               ? <b className="rounded bg-[#FBEFD2] px-2 py-0.5 text-[#6B4C0E] dark:bg-[#3B3020] dark:text-[#E9BE60]">Added for {p.lateCount} at the last due</b>
+              : 'None')}
+            {row('Not yet due', p.aheadCount > 0 && p.aheadFirstDue
+              ? <b className="rounded bg-[#FBEFD2] px-2 py-0.5 text-[#6B4C0E] dark:bg-[#3B3020] dark:text-[#E9BE60]">{p.aheadCount} paid ahead, from {longDay(p.aheadFirstDue)}</b>
               : 'None')}
             <tr>
               <th scope="row" className="border-t-4 border-double border-ink pt-2 text-left text-base font-semibold text-black dark:border-bodydark dark:text-white">Balance after posting</th>

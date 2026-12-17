@@ -245,8 +245,10 @@ const usePaymentPosting = () => {
   /**
    * Pay several (2026-12-14): post the ticked installments, oldest first, all or nothing. The server
    * re-checks every rule and names the signed-in user as the poster (no user_id is sent).
+   * payAhead (2026-12-16): staff included installments that are not due yet; without it the server
+   * refuses them. Sent only when true, so the field's absence always means "none".
    */
-  const onPostSeveral = async (loan_id: string, loan_schedule_ids: string[], collection_date: string) => {
+  const onPostSeveral = async (loan_id: string, loan_schedule_ids: string[], collection_date: string, payAhead = false) => {
     setPaymentLoading(true);
     try {
       const response = await fetchWithRecache(`${process.env.NEXT_PUBLIC_API_GRAPHQL}`, {
@@ -254,7 +256,7 @@ const usePaymentPosting = () => {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           query: POST_SEVERAL_INSTALLMENTS,
-          variables: { input: { loan_id, loan_schedule_ids, collection_date } },
+          variables: { input: { loan_id, loan_schedule_ids, collection_date, ...(payAhead ? { pay_ahead: true } : {}) } },
         }),
       });
 

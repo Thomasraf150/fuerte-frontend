@@ -38,7 +38,8 @@ export interface BalanceTicks {
 /**
  * The most installments, oldest first, whose posting still leaves at least the NR balance: lands on
  * it exactly, or on the nearest figure above (the rest goes on the next installment with Proceed to
- * Pay). A balance above what is owed now ticks nothing.
+ * Pay). A balance above what is owed now ticks nothing. What the balance asks for: typing it ticks
+ * no more than dueCount of these.
  */
 export function ticksForBalance(tickableDueCents: number[], balanceNowCents: number, nrBalanceCents: number): BalanceTicks {
   let afterCents = balanceNowCents;
@@ -49,6 +50,84 @@ export function ticksForBalance(tickableDueCents: number[], balanceNowCents: num
     count++;
   }
   return { count, afterCents };
+}
+
+/**
+ * How many of the tickable installments, oldest first, are already due: due on or before `today`
+ * (Manila's day, YYYY-MM-DD). Typing the NR balance never ticks past them (Raf, 2026-12-16: staff
+ * posted 54 installments that were not due yet from one typed balance). It stops at the first one
+ * due after today, so a schedule out of date order can only stop earlier. The server holds the same
+ * line (PostSeveralInstallmentsService: not yet due only with pay_ahead).
+ */
+export function dueCount(dueDates: string[], today: string): number {
+  const firstNotDue = dueDates.findIndex((due) => due.slice(0, 10) > today);
+  return firstNotDue < 0 ? dueDates.length : firstNotDue;
+}
+
+/**
+ * What typing the NR balance ticks: the installments the balance asks for (ticksForBalance), no
+ * further than the last one already due (dueCount). `dueCents` and `dueDates` are the tickable
+ * installments, oldest first.
+ */
+export function typedTicks(dueCents: number[], dueDates: string[], today: string, balanceNowCents: number, nrCents: number): number {
+  return Math.min(ticksForBalance(dueCents, balanceNowCents, nrCents).count, dueCount(dueDates, today));
+}
+
+/**
+ * The installments the typed NR balance still needs but typing did not tick: `count` of them, the
+ * latest due `throughDue`. `notDue` of them are not due yet: all of them on a schedule in date order,
+ * fewer when a later installment carries an earlier due date (it cannot be ticked before the one
+ * ahead of it).
+ */
+export interface HeldBack {
+  count: number;
+  notDue: number;
+  throughDue: string;
+}
+
+/**
+ * What is held back with `count` installments ticked, when the typed balance asks for `fullCount`.
+ * Null while a due installment is still unticked (staff unticked it: that is not a matter of due
+ * dates), when the balance asks for no more, or when none of the ones it asks for is not yet due.
+ */
+export function heldBack(dueDates: string[], today: string, count: number, fullCount: number): HeldBack | null {
+  if (fullCount <= count || count < dueCount(dueDates, today)) return null;
+  const held = dueDates.slice(count, fullCount).map((due) => due.slice(0, 10));
+  const notDue = held.filter((due) => due > today).length;
+  if (notDue === 0) return null;
+  return { count: held.length, notDue, throughDue: held.reduce((latest, due) => (due > latest ? due : latest)) };
+}
+
+/** The earliest of these due dates as Y-m-d, null for none: a schedule is not always in date order. */
+export function earliestDue(dueDates: string[]): string | null {
+  if (dueDates.length === 0) return null;
+  return dueDates.map((due) => due.slice(0, 10)).reduce((first, due) => (due < first ? due : first));
+}
+
+/** What the NR balance says about the ticked rows, for the panel's one status line. */
+export type BalanceVerdict =
+  | { kind: 'none' }
+  | { kind: 'invalid' }
+  | { kind: 'tooHigh'; nowCents: number }
+  | { kind: 'match'; nrCents: number }
+  | { kind: 'notDue'; afterCents: number; count: number; notDue: number; throughDue: string }
+  | { kind: 'above'; afterCents: number; leftCents: number }
+  | { kind: 'below'; belowCents: number };
+
+/**
+ * `afterCents` is what the ticked rows leave. `held` is set when the balance needs installments that
+ * are not due yet: the line then names them, instead of sending a gap of several installments to
+ * Proceed to Pay as 'above' does for the part of one.
+ */
+export function balanceVerdict(nrText: string, balanceNowCents: number, afterCents: number, held: HeldBack | null): BalanceVerdict {
+  if (nrText.trim() === '') return { kind: 'none' };
+  const nrCents = pesoToCents(nrText);
+  if (nrCents === null) return { kind: 'invalid' };
+  if (nrCents > balanceNowCents) return { kind: 'tooHigh', nowCents: balanceNowCents };
+  if (afterCents === nrCents) return { kind: 'match', nrCents };
+  if (afterCents < nrCents) return { kind: 'below', belowCents: nrCents - afterCents };
+  if (held) return { kind: 'notDue', afterCents, ...held };
+  return { kind: 'above', afterCents, leftCents: afterCents - nrCents };
 }
 
 /** "97,500.00", "97500", "₱97,500.5" -> centavos; null when it is not a peso amount (2 decimals at most). */

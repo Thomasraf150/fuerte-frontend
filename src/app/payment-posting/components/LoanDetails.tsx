@@ -29,7 +29,7 @@ interface OMProps {
   /** The summary card's title bar (CardHeader), supplied by PaymentScheduleForm. */
   header?: React.ReactNode;
   /** Pay several (2026-12-14): post the ticked installments, oldest first, all or nothing. */
-  onPostSeveral?: (loanId: string, scheduleIds: string[], date: string) => Promise<{ success: boolean; error?: string; data?: any }>;
+  onPostSeveral?: (loanId: string, scheduleIds: string[], date: string, payAhead?: boolean) => Promise<{ success: boolean; error?: string; data?: any }>;
 }
 
 /** A ticked row under Pay several: olive tint and bar, the same shape as the overdue / next-due markers. */
@@ -112,7 +112,7 @@ const LoanDetails: React.FC<OMProps> = ({ header, loanSingleData, onSubmitCollec
   const confirmPaySeveral = async () => {
     if (!onPostSeveral || !loanSingleData) return;
     const ids = pay.ticked.map((i) => String(loanSingleData.loan_schedules[i].id));
-    const result = await onPostSeveral(String(loanSingleData.id), ids, pay.datePaid);
+    const result = await onPostSeveral(String(loanSingleData.id), ids, pay.datePaid, pay.payAhead);
     setConfirming(false);
     if (result.success) pay.close();
   };
@@ -215,7 +215,8 @@ const LoanDetails: React.FC<OMProps> = ({ header, loanSingleData, onSubmitCollec
                           className="h-5 w-5 cursor-pointer accent-primary"
                           checked={pay.tickedSet.has(i)}
                           onChange={(e) => pay.toggleRow(i, e.target.checked)}
-                          aria-label={`Pay the installment due ${longDay(dueOf(i))}`}
+                          disabled={paymentLoading}
+                          aria-label={`Pay the installment due ${longDay(dueOf(i))}${dueOf(i) > pay.today ? ', not due yet' : ''}`}
                         />
                       </label>
                     ) : <span className="-ml-2 w-12 shrink-0 sm:-ml-3 lg:w-10" aria-hidden="true" />
@@ -223,7 +224,9 @@ const LoanDetails: React.FC<OMProps> = ({ header, loanSingleData, onSubmitCollec
                   <div className="flex flex-col justify-center gap-1">
                     <p className={`text-xs sm:text-sm tabular-nums ${paid ? 'text-body dark:text-bodydark' : 'text-black dark:text-white'}`}>{item?.due_date}</p>
                     {ticked
-                      ? pay.lateSet.has(i)
+                      ? pay.aheadSet.has(i)
+                        ? <StatusBadge tone="pending">Not yet due</StatusBadge>
+                      : pay.lateSet.has(i)
                         ? <StatusBadge tone="danger">Late · penalty</StatusBadge>
                         : <StatusBadge tone="approved">{pay.dateOk ? `Will post · ${shortDay(pay.datePaid)}` : 'Will post'}</StatusBadge>
                       : view && <ScheduleRowStatus view={view} />}
@@ -354,6 +357,8 @@ const LoanDetails: React.FC<OMProps> = ({ header, loanSingleData, onSubmitCollec
             interestCents={pay.interestCents}
             afterCents={pay.afterCents}
             lateCount={pay.lateSet.size}
+            aheadCount={pay.aheadSet.size}
+            aheadFirstDue={pay.aheadFirstDue}
             borrower={`${loanSingleData?.borrower?.lastname ?? ''}, ${loanSingleData?.borrower?.firstname ?? ''}`}
             loanRef={String(loanSingleData?.loan_ref ?? '')}
             posting={paymentLoading}

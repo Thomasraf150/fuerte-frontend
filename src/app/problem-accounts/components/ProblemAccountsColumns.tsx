@@ -20,22 +20,22 @@ export const GRAY = "#9ca3af"; // gray-400 — neutral "empty" value style
  * cards and the on-screen legend, so the three can never drift apart. Wording
  * is taken from the definition in the backend, not invented here:
  * `fuerte-backend/app/Repositories/Sql/ShortfallCte.php` (`per_loan` layer) —
- * a schedule counts once the NEXT schedule's due date has passed, and it is
- * UA when nothing was allocated to it, SP when something was but a residual
- * remains.
+ * a schedule counts from day 16 after its due date (the penalty's 15 days,
+ * R-PROBLEM-ACCOUNT), and it is UA when nothing was allocated to it, SP when
+ * something was but a residual remains.
  */
 export const METRIC_HELP = {
   missed:
-    "Cut-offs whose payment date has already passed with money still outstanding — either nothing was collected, or less than the scheduled amount.",
+    "Cut-offs more than 15 days past their payment date with money still outstanding — either nothing was collected, or less than the scheduled amount.",
   scheduled:
-    "Total that should have been collected by now, across every cut-off already past.",
+    "Total that should have been collected by now, across every cut-off more than 15 days past due.",
   collected: "Total collected against this loan to date.",
   // ua and sp do not repeat their own term: the legend, the column header and
   // the card label beside them already name it, and the amount cells prefix it.
   ua: "Cut-offs where nothing at all was collected.",
   sp: "Cut-offs that were paid, but less than the scheduled amount.",
   shortfall: "Everything still owed on this loan: Uncollected (UA) plus Shorts (SP).",
-  oldest: "Due date of the earliest cut-off that is still unpaid or short.",
+  oldest: "Due date of the earliest missed cut-off.",
   penalty:
     "4% of each unpaid amortization once it is more than 15 days past due, and another 4% for every further 15 days, less penalty already collected. Owed on top of the shortfall.",
 } as const;
