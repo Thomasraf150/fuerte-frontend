@@ -2,24 +2,16 @@
  * Common formatting utilities
  */
 
+import { formatDate as formatDisplayDate } from './formatDate';
+
 export { formatCurrency } from './formatCurrency';
 
 /**
- * Format date to readable string
+ * "Nov 25, 2026"; "-" when missing, blank when not a date (it used to print
+ * "Invalid Date": a bad date never throws, so its try/catch never fired).
  */
 export function formatDate(dateString: string | null | undefined): string {
-  if (!dateString) return '-';
-
-  try {
-    const date = new Date(dateString);
-    return date.toLocaleDateString('en-US', {
-      year: 'numeric',
-      month: 'short',
-      day: 'numeric'
-    });
-  } catch {
-    return dateString;
-  }
+  return formatDisplayDate(dateString, 'date', '');
 }
 
 /**

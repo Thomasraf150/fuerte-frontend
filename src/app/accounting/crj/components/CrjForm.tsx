@@ -9,6 +9,7 @@ import { Home, Edit3, ChevronDown, Plus, Trash2 } from 'react-feather';
 import ReactSelect from '@/components/ReactSelect';
 import FormLabel from '@/components/FormLabel';
 import FormInput from '@/components/FormInput';
+import { moneyTyped, skipComma, unCommaed, withCommasKeepCaret } from '@/utils/moneyInput';
 import useCoa from '@/hooks/useCoa';
 import moment from 'moment';
 import { showConfirmationModal } from '@/components/ConfirmationModal';
@@ -227,16 +228,24 @@ const CrjForm: React.FC<ParentFormBr> = ({ setShowForm, singleData, actionLbl, l
                         <input
                           type="text"
                           className="h-10 w-full rounded-lg border border-field bg-white px-3 text-right text-sm tabular-nums text-black focus:border-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30 disabled:bg-gray-2 disabled:opacity-60 dark:border-field-dark dark:bg-form-input dark:text-white"
-                          value={row.debit}
-                          onChange={(e) => handleChange(index, "debit", e.target.value, '')}
+                          inputMode="decimal"
+                          aria-label={`Debit, line ${index + 1}`}
+                          // Commas as you type (two centavo digits at most); the row keeps the amount without them.
+                          value={moneyTyped(row.debit ?? '')}
+                          onChange={(e) => handleChange(index, "debit", unCommaed(withCommasKeepCaret(e.target, moneyTyped)), '')}
+                          onKeyDown={skipComma}
                         />
                       </td>
                       <td className="p-2 border w-[30%]">
                         <input
                           type="text"
                           className="h-10 w-full rounded-lg border border-field bg-white px-3 text-right text-sm tabular-nums text-black focus:border-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30 disabled:bg-gray-2 disabled:opacity-60 dark:border-field-dark dark:bg-form-input dark:text-white"
-                          value={row.credit}
-                          onChange={(e) => handleChange(index, "credit", e.target.value, '')}
+                          inputMode="decimal"
+                          aria-label={`Credit, line ${index + 1}`}
+                          // Commas as you type (two centavo digits at most); the row keeps the amount without them.
+                          value={moneyTyped(row.credit ?? '')}
+                          onChange={(e) => handleChange(index, "credit", unCommaed(withCommasKeepCaret(e.target, moneyTyped)), '')}
+                          onKeyDown={skipComma}
                         />
                       </td>
                       <td className="p-2 border text-center flex gap-3 justify-center w-[100%]">

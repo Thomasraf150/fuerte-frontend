@@ -49,6 +49,13 @@ export const shiftDays = (ymd: string, days: number): string => {
   return ymdOf(date);
 };
 
+/** A Y-m-d moved by whole months, rolling over as Date.setMonth does (May 31 less 3 months is Mar 3). */
+export const shiftMonths = (ymd: string, months: number): string => {
+  const date = dayOf(ymd);
+  date.setUTCMonth(date.getUTCMonth() + months);
+  return ymdOf(date);
+};
+
 /** The whole of a month (1 to 12). Date.UTC carries a month of 0 or -1 into the year before, so January's "last month" works. */
 const monthRange = (year: number, month: number): DayRange => ({
   from: ymdOf(new Date(Date.UTC(year, month - 1, 1))),

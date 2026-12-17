@@ -13,7 +13,7 @@ import { fetchWithRecache } from '@/utils/helper';
 import { usePagination } from '@/hooks/usePagination';
 
 const usePaymentPosting = () => {
-  const { LOANS_LIST_QUERY, GET_LOAN_SCHEDULE, PROCESS_COLLECTION_PAYMENT, PROCESS_COLLECTION_OTHER_PAYMENT, PROCESS_REMOVE_POSTED_PAYMENT, POST_SEVERAL_INSTALLMENTS } = PaymentPostingQueryMutation;
+  const { LOANS_LIST_QUERY, GET_LOAN_SCHEDULE, PROCESS_COLLECTION_PAYMENT, PROCESS_COLLECTION_OTHER_PAYMENT, PROCESS_REMOVE_POSTED_PAYMENT, POST_SEVERAL_INSTALLMENTS, REVERSE_POSTED_PAYMENTS } = PaymentPostingQueryMutation;
 
   const [loanScheduleList, setLoanScheduleList] = useState<BorrLoanRowData>();
   const [paymentLoading, setPaymentLoading] = useState<boolean>(false);
@@ -283,6 +283,46 @@ const usePaymentPosting = () => {
     }
   };
 
+  /**
+   * Reverse several (2026-12-16): reverse the ticked installments with one reason, all or nothing.
+   * No toast: the review dialog shows a refusal in place (and keeps the ticks), the page shows the
+   * result. The schedule is fetched again before this returns, so the summary is already current.
+   */
+  const onReverseSeveral = async (loan_id: string, loan_schedule_ids: string[], reason: string) => {
+    setPaymentLoading(true);
+    try {
+      const response = await fetchWithRecache(`${process.env.NEXT_PUBLIC_API_GRAPHQL}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          query: REVERSE_POSTED_PAYMENTS,
+          variables: { input: { loan_id, loan_schedule_ids, reason } },
+        }),
+      });
+
+      if (response.errors) {
+        return { success: false, error: String(response.errors[0]?.message ?? 'The payments could not be reversed.') };
+      }
+      const result = response.data?.reversePostedPayments;
+      if (!result?.status) {
+        return { success: false, error: String(result?.message || 'The payments could not be reversed.') };
+      }
+
+      // The reversal is committed: a failed refetch must not read as a refusal (a retry would then
+      // be refused with "no payment to reverse"). The note still shows; a reload brings the figures.
+      try {
+        await fetchLoanSchedule(loan_id);
+      } catch (refetchError) {
+        console.error('Reverse several: schedule refetch failed after reversing', { loan_id, refetchError });
+      }
+      return { success: true, data: result as { message: string; reversed: number } };
+    } catch (error) {
+      return { success: false, error: error instanceof Error ? error.message : 'Network error occurred' };
+    } finally {
+      setPaymentLoading(false);
+    }
+  };
+
    // Fetch data on component mount if id exists
   useEffect(() => {
   }, []);
@@ -320,7 +360,8 @@ const usePaymentPosting = () => {
     loanScheduleList,
     onSubmitOthCollectionPayment,
     fnReversePayment,
-    onPostSeveral
+    onPostSeveral,
+    onReverseSeveral
   };
 };
 

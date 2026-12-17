@@ -10,6 +10,7 @@ import {
   RenewableBorrowerRow,
 } from "@/hooks/useRenewableBorrowersPaginated";
 import ErrorAlert from "@/components/ErrorAlert";
+import { formatMoney } from "@/utils/moneyDisplay";
 import StatusBadge from "@/components/StatusBadge";
 import CustomDatatable from "@/components/CustomDatatable";
 import { Card, CardBody } from "@/components/Card";
@@ -43,12 +44,7 @@ const findOption = (
 ): Option | null =>
   options.find((o) => o.value === value) ?? (value === "" ? fallback : null);
 
-const peso = (raw: string | number | null | undefined): string => {
-  const n = Number(raw ?? 0);
-  return Number.isFinite(n)
-    ? n.toLocaleString("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })
-    : "0.00";
-};
+const peso = (raw: string | number | null | undefined): string => formatMoney(raw);
 
 /**
  * Standing pill. A flagged borrower is always danger — the 2-cut-off rule already

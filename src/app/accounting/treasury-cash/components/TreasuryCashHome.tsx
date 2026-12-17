@@ -9,6 +9,7 @@ import { rt, indent } from '@/components/ReportTable';
 import BranchQueryMutations from '@/graphql/BranchQueryMutation';
 import { TREASURY_CASH_REPORT, type TreasuryCashAmounts, type TreasuryCashLine, type TreasuryCashReport, type TreasuryCutoff } from '@/graphql/TreasuryCashQueries';
 import { fetchWithRecache } from '@/utils/helper';
+import { formatMoney } from '@/utils/moneyDisplay';
 import { manilaToday } from '@/utils/reportPeriod';
 
 /**
@@ -40,10 +41,9 @@ const GROUPS = [
   { title: 'Posted to the Cash header (010101)', test: /.*/ },
 ];
 
-const peso = new Intl.NumberFormat('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const isZero = (s: string) => Number(s) === 0;
 /** −₱1,234.50 with a true minus sign; display only, the server did the arithmetic in BCMath. */
-const money = (s: string) => `${Number(s) < 0 ? '−' : ''}₱${peso.format(Math.abs(Number(s)))}`;
+const money = (s: string) => formatMoney(s, { prefix: '₱', minus: '−', missing: '₱0.00' });
 const signed = (s: string) => (Number(s) > 0 ? `+${money(s)}` : money(s));
 /** "2026-10-01" → "Oct 1": the bridge's day labels (the year is in the heading). */
 const dayLabel = (ymd: string) =>

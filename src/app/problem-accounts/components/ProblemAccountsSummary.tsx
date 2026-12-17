@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import { formatNumber } from "@/utils/formatNumber";
+import { formatMoney } from "@/utils/moneyDisplay";
 import { formatCount } from "@/utils/helper";
 
 interface Props {
@@ -33,7 +33,7 @@ const PesoValue: React.FC<{ raw: string }> = ({ raw }) => (
     <span className="mr-0.5 font-semibold" aria-hidden="true">
       ₱
     </span>
-    {formatNumber(parseFloat(raw) || 0)}
+    {formatMoney(raw, { parse: parseFloat })}
     <span className="sr-only"> pesos</span>
   </span>
 );

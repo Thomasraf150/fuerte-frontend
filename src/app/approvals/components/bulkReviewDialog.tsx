@@ -3,7 +3,7 @@ import Swal from "sweetalert2";
 import withReactContent from "sweetalert2-react-content";
 import type { BulkDecisionAction, DeletionRequest } from "@/hooks/useDeletionRequests";
 import { CONFIRM_COLORS } from "@/utils/brandColors";
-import { describeRequest, leftOutLine, plural } from "./bulkScope";
+import { describeRequest, plural } from "./bulkScope";
 
 const MySwal = withReactContent(Swal);
 
@@ -18,7 +18,7 @@ const reasonError = (value: string): string | null =>
 
 const COPY: Record<BulkDecisionAction, { consequence: string; inputLabel: string; placeholder: string }> = {
   approve: {
-    consequence: "Each record is deleted. This can't be undone from Fuerte.",
+    consequence: "Each record is deleted, and a posted payment is reversed. This can't be undone from Fuerte.",
     inputLabel: "Approval note (optional, saved on each request)",
     placeholder: "e.g. confirmed duplicates from the 10/12 import",
   },
@@ -29,12 +29,7 @@ const COPY: Record<BulkDecisionAction, { consequence: string; inputLabel: string
   },
 };
 
-const PreviewBody: React.FC<{ action: BulkDecisionAction; targets: DeletionRequest[]; leftOut: DeletionRequest[] }> = ({
-  action,
-  targets,
-  leftOut,
-}) => {
-  const left = leftOutLine(leftOut);
+const PreviewBody: React.FC<{ action: BulkDecisionAction; targets: DeletionRequest[] }> = ({ action, targets }) => {
   return (
     <div className="appr-bulk-dialog">
       <p className="appr-bulk-dialog-eyebrow">{plural(targets.length, "request")} on your screen</p>
@@ -49,7 +44,6 @@ const PreviewBody: React.FC<{ action: BulkDecisionAction; targets: DeletionReque
           );
         })}
       </ul>
-      {left ? <p className="appr-bulk-dialog-left">Left out: {left}</p> : null}
       <p className={`appr-bulk-dialog-consequence is-${action}`}>{COPY[action].consequence}</p>
     </div>
   );
@@ -83,14 +77,13 @@ function focusFallback(): HTMLElement | null {
 
 /**
  * The review step before anything is sent: what will be decided (the exact requests, by the
- * name their card shows), what was left out, and what happens. Focus starts on Cancel, Escape
+ * name their card shows) and what happens. Focus starts on Cancel, Escape
  * cancels. Returns the note (required for reject), or null when cancelled, after handing focus
  * back to `openedBy` (the clicked bar button; else whatever had focus when it opened).
  */
 export async function showBulkReviewDialog(
   action: BulkDecisionAction,
   targets: DeletionRequest[],
-  leftOut: DeletionRequest[],
   openedBy?: HTMLElement | null
 ): Promise<string | null> {
   const isApprove = action === "approve";
@@ -100,7 +93,7 @@ export async function showBulkReviewDialog(
   const opener = openedBy ?? active;
   const result = await MySwal.fire({
     title: isApprove ? `Approve ${plural(targets.length, "deletion")}?` : `Reject ${plural(targets.length, "request")}?`,
-    html: <PreviewBody action={action} targets={targets} leftOut={leftOut} />,
+    html: <PreviewBody action={action} targets={targets} />,
     input: "textarea",
     inputLabel: COPY[action].inputLabel,
     inputPlaceholder: COPY[action].placeholder,

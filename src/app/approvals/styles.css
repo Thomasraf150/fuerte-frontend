@@ -541,12 +541,6 @@
   color: #A39D88;
 }
 
-.appr-batch-left {
-  margin-top: 6px;
-  font-size: 12px;
-  color: #8A6312; /* BRAND.accentText: gold dark enough to read */
-}
-
 .appr-batch-status {
   font-size: 12px;
   font-weight: 600;
@@ -715,11 +709,6 @@
 .appr-bulk-preview li:last-child { border-bottom: 0; }
 .appr-bulk-preview .appr-kind-pill { flex-shrink: 0; }
 .appr-bulk-preview-label { min-width: 0; overflow-wrap: anywhere; }
-.appr-bulk-dialog-left {
-  margin-top: 10px;
-  font-size: 13px;
-  color: #8A6312;
-}
 .appr-bulk-dialog-consequence {
   margin-top: 10px;
   font-size: 14px;
@@ -757,7 +746,6 @@
 .dark .appr-result-num,
 .dark .appr-result-line,
 .dark .appr-result-item-label { color: #E4DED0; }
-.dark .appr-batch-left { color: #E3A92E; }
 .dark .appr-batch-status { color: #B4C07E; }
 .dark .appr-batch-btn:focus-visible,
 .dark .appr-result-dismiss:focus-visible { outline-color: #E4DED0; }

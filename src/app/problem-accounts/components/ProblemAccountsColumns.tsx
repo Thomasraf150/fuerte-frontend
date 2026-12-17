@@ -3,12 +3,13 @@
 import React from "react";
 import { TableColumn } from "react-data-table-component";
 import { ProblemAccountRow } from "@/hooks/useProblemAccountsPaginated";
-import { formatNumber } from "@/utils/formatNumber";
+import { formatMoney } from "@/utils/moneyDisplay";
 import { formatCount } from "@/utils/helper";
 import StatusBadge from "@/components/StatusBadge";
 
 const num = (raw: string) => parseFloat(raw) || 0;
-const fmt = (raw: string) => formatNumber(num(raw));
+// The totals are decimal strings: shown from their own digits, never through a float.
+const fmt = (raw: string) => formatMoney(raw, { parse: parseFloat });
 
 export const RED = "#dc2626"; // red-600 — inline style to beat any RDT cell default colour
 export const GRAY = "#9ca3af"; // gray-400 — neutral "empty" value style

@@ -10,6 +10,7 @@
 
 import React from 'react';
 import type { ManualProduct } from '@/utils/loanQuote';
+import { skipComma, typedAmount, unCommaed, withCommasKeepCaret } from '@/utils/moneyInput';
 
 interface ManualProductFieldsProps {
   value: ManualProduct;
@@ -139,8 +140,10 @@ const ManualProductFields: React.FC<ManualProductFieldsProps> = ({
                   type="text"
                   inputMode="decimal"
                   autoComplete="off"
-                  value={String(value[f.key] ?? '')}
-                  onChange={(e) => set(f.key, e.target.value)}
+                  // Commas as you type; the rate card keeps the amount without them.
+                  value={typedAmount(String(value[f.key] ?? ''))}
+                  onChange={(e) => set(f.key, unCommaed(withCommasKeepCaret(e.target)))}
+                  onKeyDown={skipComma}
                   placeholder="0"
                   className={`${fieldClass} py-2 pl-7`}
                 />

@@ -7,8 +7,8 @@ import { amt, useGql } from '@/app/atm-collections/lib';
 import BranchQueryMutations from '@/graphql/BranchQueryMutation';
 import '@/app/atm-collections/atm.css';
 import { SkeletonBlock } from '@/components/LoadingStates';
+import { manilaToday } from '@/utils/sourceTracker';
 
-const manilaToday = () => new Date(Date.now() + 8 * 3600_000).toISOString().slice(0, 10);
 const shift = (iso: string, days: number) => new Date(Date.parse(`${iso}T00:00:00Z`) + days * 86400_000).toISOString().slice(0, 10);
 
 const SECTIONS: { key: DailyIncomeSectionKey; title: string }[] = [

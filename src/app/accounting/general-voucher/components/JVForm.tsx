@@ -1,5 +1,6 @@
 "use client"
 import Button from '@/components/Button';
+import { moneyTyped, skipComma, withCommasKeepCaret } from '@/utils/moneyInput';
 import { CardBody, CardHeader, Toolbar } from '@/components/Card';
 import { MIN_BUSINESS_DATE, maxBusinessDate } from '@/constants/dateBounds';
 import React, { useEffect, useMemo, useState } from 'react';
@@ -401,8 +402,12 @@ const JVForm: React.FC<ParentFormBr> = ({ setShowForm, singleData, actionLbl, cr
                         <input
                           type="text"
                           className="h-10 w-full rounded-lg border border-field bg-white px-3 text-right text-sm tabular-nums text-black focus:border-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30 disabled:bg-gray-2 disabled:opacity-60 dark:border-field-dark dark:bg-form-input dark:text-white"
-                          value={activeInput?.index === index && activeInput?.field === 'debit' ? row.debit : (row.debit ? formatWithThousandsSeparator(row.debit, 2) : '')}
-                          onChange={(e) => handleChange(index, "debit", e.target.value, '')}
+                          inputMode="decimal"
+                          aria-label={`Debit, line ${index + 1}`}
+                          // While typing: commas, two centavo digits at most, the cursor kept in place.
+                          value={activeInput?.index === index && activeInput?.field === 'debit' ? moneyTyped(row.debit ?? '') : (row.debit ? formatWithThousandsSeparator(row.debit, 2) : '')}
+                          onChange={(e) => handleChange(index, "debit", withCommasKeepCaret(e.target, moneyTyped), '')}
+                          onKeyDown={skipComma}
                           disabled={!!row.credit}
                           onFocus={() => setActiveInput({ index, field: 'debit' })}
                           onBlur={() => setActiveInput(null)}
@@ -412,8 +417,12 @@ const JVForm: React.FC<ParentFormBr> = ({ setShowForm, singleData, actionLbl, cr
                         <input
                           type="text"
                           className="h-10 w-full rounded-lg border border-field bg-white px-3 text-right text-sm tabular-nums text-black focus:border-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30 disabled:bg-gray-2 disabled:opacity-60 dark:border-field-dark dark:bg-form-input dark:text-white"
-                          value={activeInput?.index === index && activeInput?.field === 'credit' ? row.credit : (row.credit ? formatWithThousandsSeparator(row.credit, 2) : '')}
-                          onChange={(e) => handleChange(index, "credit", e.target.value, '')}
+                          inputMode="decimal"
+                          aria-label={`Credit, line ${index + 1}`}
+                          // While typing: commas, two centavo digits at most, the cursor kept in place.
+                          value={activeInput?.index === index && activeInput?.field === 'credit' ? moneyTyped(row.credit ?? '') : (row.credit ? formatWithThousandsSeparator(row.credit, 2) : '')}
+                          onChange={(e) => handleChange(index, "credit", withCommasKeepCaret(e.target, moneyTyped), '')}
+                          onKeyDown={skipComma}
                           disabled={!!row.debit}
                           onFocus={() => setActiveInput({ index, field: 'credit' })}
                           onBlur={() => setActiveInput(null)}

@@ -6,6 +6,7 @@ import { Home, Edit3, ChevronDown, Save, RotateCw } from 'react-feather';
 import ReactSelect from '@/components/ReactSelect';
 import FormLabel from '@/components/FormLabel';
 import FormInput from '@/components/FormInput';
+import { MAX_PLAUSIBLE_DATE, MIN_PLAUSIBLE_DATE, boundsAllowing } from '@/constants/dateBounds';
 import useVendor from '@/hooks/useVendor';
 import { RowVendorsData, RowSupCatData } from '@/utils/DataTypes';
 
@@ -128,6 +129,8 @@ const SupplierForm: React.FC<ParentFormBr> = ({ setShowForm, vendorTypeId, fetch
             type="date"
             icon={Edit3}
             register={register('tax_excempty_date')}
+            // Stops a half-typed year (0026); a date already on the record is let through (dateBounds).
+            {...boundsAllowing(singleData?.tax_excempty_date, MIN_PLAUSIBLE_DATE, MAX_PLAUSIBLE_DATE)}
             error={errors.tax_excempty_date && "tax excempty date is required"}
             className='mt-2'
           />

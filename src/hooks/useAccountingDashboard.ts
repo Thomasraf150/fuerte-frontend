@@ -8,6 +8,7 @@ import {
   PeriodOption,
 } from "@/types/dashboard";
 import { graphqlFetch } from "@/utils/graphqlFetch";
+import { manilaToday, shiftMonths } from "@/utils/sourceTracker";
 
 interface UseAccountingDashboardReturn {
   data: AccountingDashboard | null;
@@ -38,32 +39,11 @@ const getDateRange = (
     return { startDate: customStart, endDate: customEnd };
   }
 
-  const endDate = new Date();
-  const startDate = new Date();
-
-  switch (period) {
-    case "1month":
-      startDate.setMonth(startDate.getMonth() - 1);
-      break;
-    case "3months":
-      startDate.setMonth(startDate.getMonth() - 3);
-      break;
-    case "6months":
-      startDate.setMonth(startDate.getMonth() - 6);
-      break;
-    case "12months":
-      startDate.setMonth(startDate.getMonth() - 12);
-      break;
-    case "custom":
-      // Default to 3 months if custom dates not yet selected
-      startDate.setMonth(startDate.getMonth() - 3);
-      break;
-  }
-
-  return {
-    startDate: startDate.toISOString().split("T")[0],
-    endDate: endDate.toISOString().split("T")[0],
-  };
+  // Manila's calendar day: toISOString() of a local Date gave yesterday before 8 a.m. Manila.
+  const today = manilaToday();
+  const months: Record<PeriodOption, number> = { "1month": 1, "3months": 3, "6months": 6, "12months": 12, custom: 3 };
+  // 'custom' without both dates picked yet defaults to 3 months.
+  return { startDate: shiftMonths(today, -months[period]), endDate: today };
 };
 
 /**

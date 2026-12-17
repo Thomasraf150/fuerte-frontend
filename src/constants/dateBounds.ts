@@ -75,6 +75,14 @@ export function maxDateOfBirth(): string {
 export const MIN_DATE_OF_BIRTH = '1900-01-01';
 
 /**
+ * A typo guard, nothing more, for a date that is neither a business date nor a birth date (a
+ * vendor's tax-exemption date may sit years either side of today). It stops the half-typed years
+ * a native date input commits (0026-01-15) and five-digit ones, and sets no business rule.
+ */
+export const MIN_PLAUSIBLE_DATE = '1900-01-01';
+export const MAX_PLAUSIBLE_DATE = '2099-12-31';
+
+/**
  * Bounds for a date field that is PREFILLED from a stored record.
  *
  * A native min/max blocks the whole form, not just the field: the browser

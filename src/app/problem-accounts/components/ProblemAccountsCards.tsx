@@ -4,13 +4,14 @@ import React from "react";
 import Link from "next/link";
 import { SkeletonBlock } from "@/components/LoadingStates";
 import { ProblemAccountRow } from "@/hooks/useProblemAccountsPaginated";
-import { formatNumber } from "@/utils/formatNumber";
+import { formatMoney } from "@/utils/moneyDisplay";
 import { formatCount } from "@/utils/helper";
 import StatusBadge from "@/components/StatusBadge";
 import { METRIC_HELP, RED, GRAY, RowGroupInfo, penaltyOf } from "./ProblemAccountsColumns";
 
 const num = (raw: string) => parseFloat(raw) || 0;
-const fmt = (raw: string) => formatNumber(num(raw));
+// The totals are decimal strings: shown from their own digits, never through a float.
+const fmt = (raw: string) => formatMoney(raw, { parse: parseFloat });
 
 interface Props {
   rows: ProblemAccountRow[];

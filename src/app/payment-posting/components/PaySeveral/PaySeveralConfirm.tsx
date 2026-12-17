@@ -110,7 +110,7 @@ const PaySeveralConfirm: React.FC<Props> = (p) => {
         </table>
         <p id="pay-several-confirm-note" className="mx-6 rounded-lg bg-whiten px-3 py-2 text-sm text-black dark:bg-meta-4 dark:text-white">
           This makes <b>{p.count} Cash Receipts {p.count === 1 ? 'entry' : 'entries'}</b> in <b>{monthName(p.datePaid)}</b>&apos;s books. If one installment can&apos;t be posted, none are.
-          A payment posted by mistake is undone with <b>Reverse</b> on its row, one installment at a time.
+          A payment posted by mistake is undone with <b>Reverse</b> on its row, or <b>Reverse several</b> for more than one.
         </p>
         <div className="flex gap-2 px-6 pb-5 pt-4">
           <Button ref={backRef} variant="secondary" onClick={p.onCancel} disabled={p.posting} className="flex-1 sm:flex-none">Go back</Button>

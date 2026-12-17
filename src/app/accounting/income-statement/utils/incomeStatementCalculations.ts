@@ -5,6 +5,7 @@
 
 import Decimal from 'decimal.js';
 import { parseFinancialAmount } from '@/utils/financial';
+import { formatMoney } from '@/utils/moneyDisplay';
 import { IncomeStatementRow } from '@/hooks/useFinancialStatement';
 
 // Type alias for Decimal instance (shared across income statement components)
@@ -77,9 +78,5 @@ export function formatAmount(value: DecimalValue | string | number): string {
   const decimal = value instanceof Decimal ? value : parseFinancialAmount(value);
   if (decimal.isZero()) return '-';
 
-  // Format with commas and 2 decimal places
-  const fixedValue = decimal.toFixed(2);
-  const parts = fixedValue.split('.');
-  parts[0] = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, ',');
-  return parts.join('.');
+  return formatMoney(decimal.toFixed());
 }

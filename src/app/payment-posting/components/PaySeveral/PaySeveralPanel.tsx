@@ -3,7 +3,8 @@ import { AlertTriangle, CheckCircle, Info, RotateCw } from 'react-feather';
 import Button from '@/components/Button';
 import { PaySeveralDateField, PaySeveralDateNote } from './PaySeveralDate';
 import { longDay, peso } from '@/utils/scheduleRowState';
-import { typedAmount } from '@/app/atm-collections/lib';
+// The NR balance gets commas as you type, the cursor kept after the same digit (Raf, 2026-12-15).
+import { skipComma, withCommasKeepCaret } from '@/utils/moneyInput';
 import type { BalanceVerdict, PaySeveralState } from './usePaySeveral';
 
 /**
@@ -32,22 +33,6 @@ const moreNeeded = (count: number, notDue: number) => {
 const includeLabel = (count: number, notDue: number) => (
   notDue < count ? `Include ${count} more, ${notDue} not yet due` : `Include ${count} not yet due`
 );
-
-/**
- * The typed or pasted NR balance with commas as you type, as ATM Collections' amount boxes do
- * (typedAmount; Raf, 2026-12-15). The cursor stays after the same digit, so fixing a digit in the
- * middle does not throw it to the end.
- */
-function withCommasKeepCaret(input: HTMLInputElement): string {
-  const next = typedAmount(input.value);
-  const kept = input.value.slice(0, input.selectionStart ?? input.value.length).replace(/[^\d.]/g, '').length;
-  requestAnimationFrame(() => {
-    let at = 0;
-    for (let seen = 0; at < next.length && seen < kept; at++) if (/[\d.]/.test(next[at])) seen++;
-    if (document.activeElement === input) input.setSelectionRange(at, at);
-  });
-  return next;
-}
 
 /**
  * How the not-due line opens: why fewer are ticked than the balance asks for. Nothing, once staff
@@ -134,6 +119,7 @@ const PaySeveralPanel: React.FC<Props> = ({ state, blockedDue, posting, graceDay
                 className="w-full bg-transparent text-right text-base font-semibold tabular-nums text-black outline-none dark:text-white"
                 value={state.nrText}
                 onChange={(e) => state.typeBalance(withCommasKeepCaret(e.target))}
+                onKeyDown={skipComma}
                 onBlur={state.tidyBalance}
               />
             </div>

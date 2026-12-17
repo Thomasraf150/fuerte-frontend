@@ -10,6 +10,8 @@ import {
   AtmBatch, AtmBranchStatus, AtmResult,
 } from '@/graphql/AtmCollectionQueries';
 import { amt, gql, paperDate, useGql } from '../lib';
+import { MIN_BUSINESS_DATE, maxBusinessDate } from '@/constants/dateBounds';
+import { manilaToday } from '@/utils/sourceTracker';
 import { RateStatus, RateMeter } from './RateBits';
 import '../atm.css';
 import { SkeletonBlock } from '@/components/LoadingStates';
@@ -17,7 +19,8 @@ import ReactSelect from '@/components/ReactSelect';
 
 interface BranchSub { id: string; name: string }
 
-const today = (): string => new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+// Manila's date, whatever the browser's clock zone (audit item 11).
+const today = (): string => manilaToday();
 
 /** Collections home: Green/Red per sub-branch, starting a new list, and every list. */
 const AtmCollectionsHome: React.FC = () => {
@@ -97,7 +100,7 @@ const AtmCollectionsHome: React.FC = () => {
           </div>
           <div>
             <label htmlFor="atm-new-date" className="mb-1 block text-sm font-semibold text-black dark:text-white">Collection date</label>
-            <input id="atm-new-date" type="date" value={date} onChange={(e) => setDate(e.target.value)}
+            <input id="atm-new-date" type="date" value={date} min={MIN_BUSINESS_DATE} max={maxBusinessDate()} onChange={(e) => setDate(e.target.value)}
               className="rounded-lg border border-stroke bg-transparent px-3 py-2 dark:border-strokedark" />
           </div>
           <button type="submit" disabled={saving}

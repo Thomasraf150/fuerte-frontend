@@ -2,6 +2,7 @@ import React, { FocusEvent, useState, useEffect } from 'react';
 import { UseFormRegisterReturn } from 'react-hook-form';
 import { AlertCircle, Icon } from 'react-feather';
 import PesoSign from '@/components/PesoSign';
+import { caretAfterFormat, moneyTyped, placeCaret, skipComma, unCommaed, withCentavos } from '@/utils/moneyInput';
 
 interface Option {
   value: string | undefined;
@@ -41,97 +42,17 @@ interface FormInputProps {
   min?: string;
   max?: string;
   formatType?: 'number' | 'contact' | 'currency' | 'none';
+  /**
+   * The phone keyboard for a money box. Default "decimal" (digits and "."). On many Android
+   * keyboards that pad has no "-" key, so a box that really takes negatives (a COA balance)
+   * passes "text".
+   */
+  inputMode?: 'decimal' | 'text';
   required?: boolean;
   isLoading?: boolean;
   loadingMessage?: string;
   fallbackValue?: string | number; // NEW: Value to use when field is empty (for database defaults)
 }
-
-// Native number formatting utilities
-const formatNumber = (value: string): string => {
-  if (!value) return '';
-  // Remove all non-digits except decimal point and negative sign
-  const cleanValue = value.replace(/[^\d.-]/g, '');
-
-  // Preserve decimal points during input
-  if (cleanValue.includes('.')) {
-    const parts = cleanValue.split('.');
-    const intPart = parts[0] || '0';
-    const decPart = parts[1] ?? '';
-
-    
-    const formattedInt = intPart ? parseInt(intPart).toLocaleString('en-US') : '0';
-    return `${formattedInt}.${decPart}`;
-  }
-
-  // No decimal - format as whole number
-  const number = parseFloat(cleanValue);
-  if (isNaN(number)) return cleanValue;
-  return number.toLocaleString('en-US');
-};
-
-const unformatNumber = (value: string): string => {
-  if (!value) return '';
-  // Remove commas and return raw number string
-  return value.replace(/,/g, '');
-};
-
-// Currency formatting utilities
-const formatCurrency = (value: string): string => {
-  if (!value) return '';
-  // Remove all non-digits except decimal point and negative sign
-  const cleanValue = value.replace(/[^\d.-]/g, '');
-  if (cleanValue.includes('.')) {
-    const parts = cleanValue.split('.');
-    const intPart = parts[0] || '0';
-    const decPart = (parts[1] ?? '').substring(0, 2); // Limit to 2 decimals
-
-    // Format integer with commas, preserve decimals
-    const formattedInt = intPart ? parseInt(intPart).toLocaleString('en-US') : '0';
-    return `${formattedInt}.${decPart}`;
-  }
-
-  // No decimal point - just format with commas, NO automatic .00
-  const number = parseFloat(cleanValue);
-  if (isNaN(number)) return cleanValue;
-  return number.toLocaleString('en-US');
-};
-
-// Currency formatting on blur - adds .00 when field loses focus
-const formatCurrencyOnBlur = (value: string): string => {
-  if (!value) return '';
-  // Remove all non-digits except decimal point and negative sign
-  const cleanValue = value.replace(/[^\d.-]/g, '');
-  const number = parseFloat(cleanValue);
-  if (isNaN(number)) return '';
-  // Display with commas and exactly 2 decimal places
-  return number.toLocaleString('en-US', {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2
-  });
-};
-
-const unformatCurrency = (value: string): string => {
-  if (!value) return '';
-  // Remove commas and return raw number string
-  const cleanValue = value.replace(/,/g, '');
-
-  // Don't force decimal places during typing/editing
-  // The .00 will be added by formatCurrencyOnBlur when field loses focus
-  const number = parseFloat(cleanValue);
-  if (isNaN(number)) return '';
-
-  // Preserve decimal input if user typed it
-  if (cleanValue.includes('.')) {
-    // Limit to 2 decimal places if decimals exist
-    const parts = cleanValue.split('.');
-    const decPart = (parts[1] ?? '').substring(0, 2);
-    return `${parts[0]}.${decPart}`;
-  }
-
-  // No decimals - return clean integer value (no .00)
-  return cleanValue;
-};
 
 /**
  * The loading option shows as the select's choice, as the `selected` prop on it used to do, without
@@ -163,144 +84,75 @@ const FormInput: React.FC<FormInputProps> = ({
   readOnly,
   value,
   formatType = 'none',
+  inputMode = 'decimal',
   required = false,
   isLoading = false,
   loadingMessage = 'Loading...',
   fallbackValue
 }) => {
+  // A money box (formatType "number" or "currency"): commas as you type, the caret kept after the
+  // same digit, the phone's number pad, and the form gets exactly what the box shows minus commas.
+  const isMoneyFormat = type === 'text' && (formatType === 'number' || formatType === 'currency');
   const [displayValue, setDisplayValue] = useState<string>('');
-  const [rawValue, setRawValue] = useState<string>('');
 
-  // Initialize display value
   useEffect(() => {
     const initialValue = value || defaultValue || '';
-    if (formatType === 'number' && initialValue) {
-      setDisplayValue(formatNumber(initialValue));
-      setRawValue(unformatNumber(initialValue));
-    } else if (formatType === 'currency' && initialValue) {
-      setDisplayValue(formatCurrency(initialValue));
-      setRawValue(unformatCurrency(initialValue));
-    } else {
-      setDisplayValue(initialValue);
-      setRawValue(initialValue);
-    }
-  }, [value, defaultValue, formatType]);
+    setDisplayValue(isMoneyFormat && initialValue ? moneyTyped(String(initialValue)) : initialValue);
+  }, [value, defaultValue, isMoneyFormat]);
 
-  // react-hook-form finds the field by event.target.name. The formatted branches below build
-  // their event by spreading the input, which copies none of its prototype getters (name,
-  // type), so the form ignored every keystroke; a number field caught up only on blur, and
-  // Enter posted the value from before. The form gets the typed value, unformatted, with the
-  // field's name. Not the fallback: an emptied field must stay empty, so `required` stops it.
-  // The form gets exactly what the field shows, without the thousands commas:
-  // never a character the display dropped. A stray "m" typed before Enter
-  // would otherwise post "20000m", and payment posting reads that as 0.
-  const updateForm = (shown: string) => {
-    if (register) register.onChange({ target: { name: register.name, value: shown.replace(/,/g, '') }, type: 'change' });
+  // react-hook-form finds the field by event.target.name, so the form gets a plain event with the
+  // field's name. It gets exactly what the field shows, without the thousands commas: never a
+  // character the display dropped. A stray "m" typed before Enter would otherwise post "20000m",
+  // and payment posting reads that as 0. Not the fallback: an emptied field must stay empty, so
+  // `required` stops it.
+  const updateForm = (shown: string, eventType: 'change' | 'blur') => {
+    const event = { target: { name: register?.name, value: unCommaed(shown) }, type: eventType };
+    if (eventType === 'change') register?.onChange(event);
+    else register?.onBlur(event);
+  };
+
+  const handleMoneyChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const el = event.target;
+    const typed = el.value;
+    const caret = el.selectionStart ?? typed.length;
+    // A second "." would cut the amount at it ("1,250,000.50" -> "1,250.00"): refuse it.
+    const refused = /\..*\./.test(typed);
+    const shown = refused ? displayValue : moneyTyped(typed);
+    const at = refused ? Math.max(0, caret - (typed.length - shown.length)) : caretAfterFormat(typed, caret, shown);
+    placeCaret(el, at);
+    setDisplayValue(shown);
+    updateForm(shown, 'change');
+    const raw = unCommaed(shown);
+    const finalValue = raw === '' && fallbackValue !== undefined ? String(fallbackValue) : raw;
+    // The caller's onChange gets the same comma-free value (fallback applied).
+    onChange?.({ ...event, target: { ...event.target, value: finalValue } } as any);
   };
 
   const handleChange = (event: React.ChangeEvent<HTMLInputElement> | React.ChangeEvent<HTMLSelectElement>) => {
-    const inputValue = event.target.value;
-
-    if (formatType === 'number' && type === 'text') {
-      // Format for display, store raw value
-      const formatted = formatNumber(inputValue);
-      const raw = unformatNumber(inputValue);
-
-      // Apply fallback value if raw is empty and fallback is defined
-      const finalValue = (raw === '' || raw === null || raw === undefined) && fallbackValue !== undefined
-        ? String(fallbackValue)
-        : raw;
-
-      setDisplayValue(formatted);
-      setRawValue(finalValue);
-      updateForm(formatted);
-
-      // Synthetic event with the final value (fallback applied) for the caller's onChange
-      const syntheticEvent = {
-        ...event,
-        target: {
-          ...event.target,
-          value: finalValue
-        }
-      };
-
-      if (onChange) {
-        onChange(syntheticEvent as any);
-      }
-    } else if (formatType === 'currency' && type === 'text') {
-      // Format for display with currency precision, store decimal value
-      const formatted = formatCurrency(inputValue);
-      const raw = unformatCurrency(inputValue);
-
-      // Apply fallback value if raw is empty and fallback is defined
-      const finalValue = (raw === '' || raw === null || raw === undefined) && fallbackValue !== undefined
-        ? String(fallbackValue)
-        : raw;
-
-      setDisplayValue(formatted);
-      setRawValue(finalValue);
-      updateForm(formatted);
-
-      // Synthetic event with the final value (fallback applied) for the caller's onChange
-      const syntheticEvent = {
-        ...event,
-        target: {
-          ...event.target,
-          value: finalValue
-        }
-      };
-
-      if (onChange) {
-        onChange(syntheticEvent as any);
-      }
-    } else {
-      // No formatting for contact fields or other types
-      setDisplayValue(inputValue);
-      setRawValue(inputValue);
-
-      // Call React Hook Form's onChange for proper tracking
-      if (register?.onChange) {
-        register.onChange(event);
-      }
-
-      if (onChange) {
-        onChange(event);
-      }
-    }
+    if (isMoneyFormat) return handleMoneyChange(event as React.ChangeEvent<HTMLInputElement>);
+    setDisplayValue(event.target.value);
+    register?.onChange(event);
+    onChange?.(event);
   };
 
   const handleBlur = (event: FocusEvent<HTMLInputElement>) => {
-    // Apply final formatting when field loses focus
-    if (formatType === 'currency' && type === 'text') {
-      const inputValue = event.target.value;
-      const formatted = formatCurrencyOnBlur(inputValue);
-      const raw = unformatCurrency(inputValue);
-
-      // Apply fallback value if raw is empty and fallback is defined
-      const finalValue = (raw === '' || raw === null || raw === undefined) && fallbackValue !== undefined
-        ? String(fallbackValue)
-        : raw;
-
-      setDisplayValue(formatted);
-      setRawValue(finalValue);
-
-      // Create synthetic event with final value for form registration
-      const syntheticEvent = {
-        ...event,
-        target: {
-          ...event.target,
-          value: finalValue
-        }
-      };
-
-      // Call React Hook Form's onBlur for validation
-      if (register?.onBlur) {
-        register.onBlur(syntheticEvent as any);
-      }
-    } else if (register?.onBlur) {
-      // For non-currency fields, just call the registered onBlur
-      register.onBlur(event);
+    if (!isMoneyFormat) {
+      register?.onBlur(event);
+      return;
     }
+    // A plain event, as on change: handed the real one, react-hook-form re-reads the box, commas
+    // and all, and a click away then saved "1,250,000". Currency shows its centavos on leaving.
+    const shown = formatType === 'currency' ? withCentavos(displayValue) : displayValue;
+    setDisplayValue(shown);
+    updateForm(shown, 'blur');
+  };
+
+  // A money box that holds only a zero ("0.00", as Bank Charges starts) is selected when tapped or
+  // tabbed into, so the first key replaces it: typed after "0.00", "15" would be a third and fourth
+  // centavo digit and be dropped. On click as well as focus: a click's own caret comes after focus.
+  const selectZero = (event: React.SyntheticEvent<HTMLInputElement>) => {
+    const el = event.currentTarget;
+    if (isMoneyFormat && /^-?0*\.?0*$/.test(el.value) && /\d/.test(el.value)) el.select();
   };
   // UI modernisation B (2026-10-07): one field style everywhere. Borders reach 3:1 (WCAG 1.4.11),
   // focus shows a ring (2.4.7), and the error is text linked to its field (3.3.1).
@@ -365,12 +217,16 @@ const FormInput: React.FC<FormInputProps> = ({
             aria-describedby={errorId}
             placeholder={placeholder}
             disabled={disabled}
-            {...(formatType === 'number' || formatType === 'currency' ? {} : { defaultValue })}
+            {...(isMoneyFormat ? {} : { defaultValue })}
             {...register}
+            inputMode={isMoneyFormat ? inputMode : undefined}
+            onKeyDown={isMoneyFormat ? skipComma : undefined}
+            onFocus={isMoneyFormat ? selectZero : undefined}
+            onClick={isMoneyFormat ? selectZero : undefined}
             onChange={handleChange}
             onBlur={handleBlur}
             readOnly={readOnly}
-            value={formatType === 'number' || formatType === 'currency' ? displayValue : value}
+            value={isMoneyFormat ? displayValue : value}
             maxLength={maxLength}
             min={min}
             max={max}

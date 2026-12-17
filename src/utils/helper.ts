@@ -1,6 +1,8 @@
 import moment from 'moment';
 import { GraphQLConnectionError, parseGraphQLResponse } from './graphqlFetch';
 import { useAuthStore } from '@/store';
+import { formatMoney } from './moneyDisplay';
+import { manilaToday } from './sourceTracker';
 
 /**
  * Formats a date range intelligently:
@@ -96,20 +98,6 @@ export const fetchWithRecache = async (
 
 
 /**
- * Money for DISPLAY: thousand separators, two decimals, and a blank string
- * for anything non-numeric.
- *
- * Deliberately separate from formatToTwoDecimalPlaces() below, which looks
- * similar but is an INPUT normaliser — the payment forms feed its output
- * straight back into a text field, so commas there would be re-parsed as
- * part of the number. Adding separators to that function to fix a table
- * would silently corrupt every payment amount typed on those forms.
- *
- * Blank (not "0.00") for a missing value, matching what the ledger already
- * showed: an empty cell means the column does not apply to that row, which
- * a zero would misrepresent as a real posted amount.
- */
-/**
  * A whole-number COUNT for display: separators, no decimals.
  *
  * Separate from formatNumberComma because that one forces two decimals —
@@ -121,10 +109,18 @@ export const formatCount = (value: unknown): string => {
   return Number.isFinite(n) ? Math.round(n).toLocaleString('en-US') : '0';
 };
 
-export const formatMoneyOrBlank = (value: unknown): string => {
-  const n = parseFloat(String(value));
-  return Number.isFinite(n) ? formatNumberComma(n) : '';
-};
+/**
+ * Money for DISPLAY (utils/moneyDisplay.ts), and a blank string for anything
+ * non-numeric: an empty cell means the column does not apply to that row,
+ * which a zero would misrepresent as a real posted amount.
+ *
+ * Deliberately separate from formatToTwoDecimalPlaces() below, which looks
+ * similar but is an INPUT normaliser — the payment forms feed its output
+ * straight back into a text field, so commas there would be re-parsed as
+ * part of the number.
+ */
+export const formatMoneyOrBlank = (value: unknown): string =>
+  formatMoney(value, { missing: '', parse: parseFloat });
 
 export const formatToTwoDecimalPlaces = (value: string) => {
   const num = parseFloat(value);
@@ -135,19 +131,14 @@ export const formatToTwoDecimalPlaces = (value: string) => {
 };
 
 /**
- * Today's date as a LOCAL-timezone 'YYYY-MM-DD' string.
+ * Today's Manila date as 'YYYY-MM-DD': a name kept for its callers, the one
+ * helper is manilaToday() (utils/sourceTracker.ts).
  *
- * Use this instead of `new Date().toISOString().slice(0,10)` when building a
- * business-date filter: toISOString() is UTC, so in Asia/Manila (UTC+8) it
- * returns YESTERDAY between 00:00–07:59 local, sending the wrong `?date=` to
- * date-keyed screens (e.g. Collection List drill-down against a DATE column).
+ * Never `new Date().toISOString().slice(0,10)` for a business date:
+ * toISOString() is UTC, so in Asia/Manila (UTC+8) it returns YESTERDAY
+ * between 00:00–07:59, sending the wrong `?date=` to date-keyed screens.
  */
-export const todayLocalISO = (): string => {
-  const d = new Date();
-  const mm = String(d.getMonth() + 1).padStart(2, '0');
-  const dd = String(d.getDate()).padStart(2, '0');
-  return `${d.getFullYear()}-${mm}-${dd}`;
-};
+export const todayLocalISO = (): string => manilaToday();
 
 /**
  * Parse a numeric input that may contain thousands-separator commas
@@ -166,9 +157,7 @@ export const toCamelCase = (str: string) => {
     .replace(/\b\w/g, (char) => char.toUpperCase());
 };
 
+/** Money for display, "0.00" for a missing value (undefined/NaN from optional-chained fields). */
 export const formatNumberComma = (num: number) => {
-  // Guard non-finite input (undefined/NaN from optional-chained fields) so a
-  // missing money value renders "0.00" instead of throwing or printing "NaN".
-  const n = Number(num);
-  return (Number.isFinite(n) ? n : 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  return formatMoney(num);
 };

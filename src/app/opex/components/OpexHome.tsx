@@ -4,19 +4,24 @@ import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { toast } from '@/utils/notify';
-import { showConfirmationModal } from '@/components/ConfirmationModal';
 import BranchQueryMutations from '@/graphql/BranchQueryMutation';
 import {
-  ADD_OPEX_EXPENSE, DECIDE_OPEX_REPLENISHMENT, OPEX_LEDGER, OPEX_PENDING, REQUEST_OPEX_REPLENISHMENT,
-  AtmResult, OpexLedger, OpexPending,
+  ADD_OPEX_EXPENSE, OPEX_LEDGER, REQUEST_OPEX_REPLENISHMENT,
+  AtmResult, OpexLedger,
 } from '@/graphql/AtmCollectionQueries';
 import { amt, cleanAmount, gql, useGql } from '@/app/atm-collections/lib';
+import { skipComma, withCommasKeepCaret } from '@/utils/moneyInput';
+import { MIN_BUSINESS_DATE, maxBusinessDate } from '@/constants/dateBounds';
+import { manilaToday } from '@/utils/sourceTracker';
 import '@/app/atm-collections/atm.css';
 import { SkeletonBlock } from '@/components/LoadingStates';
+// Owner approvals, one by one or several ticked together (audit 2026-12-16, item 16b).
+import OpexApprovals from './OpexApprovals';
 
 interface BranchSub { id: string; name: string }
 
-const localToday = (): string => new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+// Manila's date, whatever the browser's clock zone (audit item 11).
+const localToday = (): string => manilaToday();
 
 /** Treasury's OPEX fund per branch: the month's ledger with its carried-over balance, and owner approvals. */
 const OpexHome: React.FC = () => {
@@ -28,7 +33,7 @@ const OpexHome: React.FC = () => {
         <Link href="/opex" aria-current={!approvals ? 'page' : undefined} className={`rounded-full px-4 py-1.5 text-sm font-semibold ${!approvals ? 'bg-primary text-white' : 'border border-stroke dark:border-strokedark'}`}>Ledger</Link>
         <Link href="/opex?view=approvals" aria-current={approvals ? 'page' : undefined} className={`rounded-full px-4 py-1.5 text-sm font-semibold ${approvals ? 'bg-primary text-white' : 'border border-stroke dark:border-strokedark'}`}>Replenishments to approve</Link>
       </nav>
-      {approvals ? <Approvals /> : <Ledger />}
+      {approvals ? <OpexApprovals /> : <Ledger />}
     </div>
   );
 };
@@ -159,7 +164,7 @@ const EntryForms: React.FC<{ branchId: string; categories: string[]; onSaved: ()
       <form onSubmit={submit} className="mt-4 flex flex-col gap-3 text-sm">
         <div>
           <label htmlFor="opex-date" className="mb-1 block font-semibold">Date</label>
-          <input id="opex-date" type="date" value={date} onChange={(e) => setDate(e.target.value)} className="w-full rounded-lg border border-stroke bg-transparent px-3 py-2 dark:border-strokedark" />
+          <input id="opex-date" type="date" value={date} min={MIN_BUSINESS_DATE} max={maxBusinessDate()} onChange={(e) => setDate(e.target.value)} className="w-full rounded-lg border border-stroke bg-transparent px-3 py-2 dark:border-strokedark" />
         </div>
         {kind === 'expense' ? (
           <div>
@@ -185,50 +190,12 @@ const EntryForms: React.FC<{ branchId: string; categories: string[]; onSaved: ()
         </div>
         <div>
           <label htmlFor="opex-amount" className="mb-1 block font-semibold">Amount (₱)</label>
-          <input id="opex-amount" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="0.00" className="atm-num w-full rounded-lg border border-stroke bg-transparent px-3 py-2 text-right dark:border-strokedark" />
+          <input id="opex-amount" inputMode="decimal" value={amount} onChange={(e) => setAmount(withCommasKeepCaret(e.target))} onKeyDown={skipComma} placeholder="0.00" className="atm-num w-full rounded-lg border border-stroke bg-transparent px-3 py-2 text-right dark:border-strokedark" />
         </div>
         <button type="submit" disabled={busy} className="rounded-lg bg-primary px-4 py-2 font-semibold text-white hover:bg-opacity-90 disabled:opacity-60">
           {busy ? 'Saving…' : kind === 'expense' ? 'Add expense' : 'Request replenishment'}
         </button>
       </form>
-    </section>
-  );
-};
-
-const Approvals: React.FC = () => {
-  const { data, error, loading, reload } = useGql<{ opexPendingReplenishments: OpexPending[] }>(OPEX_PENDING, {});
-  const decide = async (p: OpexPending, approve: boolean) => {
-    const ok = await showConfirmationModal(approve ? 'Approve this replenishment?' : 'Decline this replenishment?',
-      `₱${amt(p.amount)} to ${p.branch_sub_name} from account ${p.source_account}: ${p.particulars}`, approve ? 'Approve' : 'Decline');
-    if (!ok) return;
-    try {
-      const { decideOpexReplenishment: res } = await gql<{ decideOpexReplenishment: AtmResult }>(DECIDE_OPEX_REPLENISHMENT, { id: p.id, approve });
-      res.status ? toast.success(res.message) : toast.error(res.message);
-      if (res.status) reload();
-    } catch (e) { toast.error(e instanceof Error ? e.message : 'Not saved.'); }
-  };
-  if (error) return <p role="alert" className="text-danger">{error}</p>;
-  const rows = data?.opexPendingReplenishments ?? [];
-  return (
-    <section className="rounded-xl border border-stroke bg-white p-5 shadow-sm dark:border-strokedark dark:bg-boxdark">
-      <h2 className="font-display text-lg text-black dark:text-white">Replenishments to approve</h2>
-      <p className="mb-4 text-sm text-body">Only the owners can approve. An approved replenishment adds to the branch&apos;s OPEX fund.</p>
-      {loading && !data && <SkeletonBlock rows={5} label="Loading…" />}
-      <ul className="flex flex-col gap-3">
-        {rows.map((p) => (
-          <li key={p.id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-stroke p-4 dark:border-strokedark">
-            <div>
-              <p className="font-semibold">{p.branch_sub_name} · <span className="atm-num">₱{amt(p.amount)}</span> from account {p.source_account}</p>
-              <p className="text-sm text-body">{p.particulars} · {p.entry_date} · asked by {p.requested_by_name}</p>
-            </div>
-            <div className="flex gap-2">
-              <button type="button" onClick={() => decide(p, true)} className="rounded-lg bg-success px-4 py-1.5 text-sm font-semibold text-white">Approve</button>
-              <button type="button" onClick={() => decide(p, false)} className="rounded-lg border border-danger px-4 py-1.5 text-sm font-semibold text-danger">Decline</button>
-            </div>
-          </li>
-        ))}
-        {rows.length === 0 && !loading && <li className="text-body">Nothing waiting for approval.</li>}
-      </ul>
     </section>
   );
 };

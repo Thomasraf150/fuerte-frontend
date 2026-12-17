@@ -207,13 +207,25 @@ const POST_SEVERAL_INSTALLMENTS: string = `
   }
 `;
 
+// Reverse several (2026-12-16): ticked posted installments of one loan, one reason, all or nothing.
+const REVERSE_POSTED_PAYMENTS: string = `
+  mutation ReversePostedPayments($input: ReversePostedPaymentsInput!){
+    reversePostedPayments(input: $input){
+      status
+      message
+      reversed
+    }
+  }
+`;
+
 const PaymentPostingQueryMutation = {
   LOANS_LIST_QUERY,
   GET_LOAN_SCHEDULE,
   PROCESS_COLLECTION_PAYMENT,
   PROCESS_COLLECTION_OTHER_PAYMENT,
   PROCESS_REMOVE_POSTED_PAYMENT,
-  POST_SEVERAL_INSTALLMENTS
+  POST_SEVERAL_INSTALLMENTS,
+  REVERSE_POSTED_PAYMENTS
 };
 
 export default PaymentPostingQueryMutation;

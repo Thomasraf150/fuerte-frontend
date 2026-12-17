@@ -4,9 +4,11 @@ import { useForm } from 'react-hook-form';
 import { CollectionFormValues } from '@/utils/DataTypes';
 import { formatToTwoDecimalPlaces, formatNumberComma } from '@/utils/helper';
 import { collectionSplit, penaltyAllowedNow, penaltyAboveAllowed } from '@/utils/paymentSplit';
+import { manilaToday } from '@/utils/sourceTracker';
+import { formatDay } from '@/utils/formatDate';
+import { focusNextPayButton, paidTodayButton, rowLabel, shownFigure } from './formShared';
 import { Save, RotateCw } from 'react-feather';
 import PesoSign from '@/components/PesoSign';
-import moment from 'moment';
 import FormInput from '@/components/FormInput';
 import Button from '@/components/Button';
 import { Card, CardHeader, CardBody } from '@/components/Card';
@@ -22,7 +24,15 @@ interface OMProps {
 }
 
 const PaymentCollectionForm: React.FC<OMProps> = ({ selectedMoSched, setSelectedMoSched, selectedUdiSched, onSubmitCollectionPayment, paymentLoading, prefillPenalty }) => {
-  const { register, handleSubmit, setValue, watch, formState: { errors } } = useForm<CollectionFormValues>();
+  // Bank Charges starts at 0.00: it is 0 on almost every posting (Raf, 2026-12-16).
+  const { register, handleSubmit, setValue, setFocus, watch, formState: { errors } } = useForm<CollectionFormValues>({
+    defaultValues: { bank_charge: '0.00' },
+  });
+
+  // Proceed to Pay puts the cursor straight in Collection, the one box every posting needs.
+  useEffect(() => {
+    setFocus('collection');
+  }, [setFocus]);
 
   const handleDecimal = (event: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>, type: any) => {
     const { value } = event.target;
@@ -70,6 +80,7 @@ const PaymentCollectionForm: React.FC<OMProps> = ({ selectedMoSched, setSelected
     // Only close form on successful submission
     if (result.success) {
       setSelectedMoSched('');
+      focusNextPayButton();
     }
     // Form stays open on errors for user to fix and retry
   }
@@ -111,7 +122,7 @@ const PaymentCollectionForm: React.FC<OMProps> = ({ selectedMoSched, setSelected
                 Due Date:
               </div>
               <div className="2xl:w-3/5 px-2 py-1 sm:px-4 sm:py-2 text-black dark:text-white text-center 2xl:text-left text-xs sm:text-sm">
-                {moment(selectedMoSched?.due_date).format('YYYY-MM-DD')}
+                {formatDay(selectedMoSched?.due_date)}
               </div>
             </div>
 
@@ -127,9 +138,9 @@ const PaymentCollectionForm: React.FC<OMProps> = ({ selectedMoSched, setSelected
 
             {/* Bank Charges */}
             <div className="flex flex-col 2xl:flex-row 2xl:items-center">
-              <div className="2xl:w-2/5 px-2 py-1 sm:px-4 text-sm font-semibold text-black dark:text-white">
+              <label htmlFor="bank_charge" className={rowLabel}>
                 Bank Charges
-              </div>
+              </label>
               <div className="2xl:w-3/5 px-2 py-1 sm:px-4 sm:py-2 text-black dark:text-white">
                 <FormInput
                   label=""
@@ -137,7 +148,7 @@ const PaymentCollectionForm: React.FC<OMProps> = ({ selectedMoSched, setSelected
                   type="text"
                   icon={PesoSign}
                   register={register('bank_charge', { required: "Bank Charge is required!" })}
-                  value={prefillPenalty ? '0.00' : undefined}
+                  defaultValue="0.00"
                   error={errors.bank_charge?.message}
                   placeholder="0.00"
                   formatType="number"
@@ -149,9 +160,9 @@ const PaymentCollectionForm: React.FC<OMProps> = ({ selectedMoSched, setSelected
 
             {/* Collection */}
             <div className="flex flex-col 2xl:flex-row 2xl:items-center">
-              <div className="2xl:w-2/5 px-2 py-1 sm:px-4 text-sm font-semibold text-black dark:text-white">
+              <label htmlFor="collection" className={rowLabel}>
                 Collection
-              </div>
+              </label>
               <div className="2xl:w-3/5 px-2 py-1 sm:px-4 sm:py-2 text-black dark:text-white">
                 <FormInput
                   label=""
@@ -184,16 +195,16 @@ const PaymentCollectionForm: React.FC<OMProps> = ({ selectedMoSched, setSelected
                   aria-label="Interest"
                   placeholder="0.00"
                   readOnly={true}
-                  value={`${Number(watch('interest') ?? 0).toFixed(2)}`}
+                  value={shownFigure(watch('interest')) || '0.00'}
                 />
               </div>
             </div>
 
             {/* Penalty */}
             <div className="flex flex-col 2xl:flex-row 2xl:items-center">
-              <div className="2xl:w-2/5 px-2 py-1 sm:px-4 text-sm font-semibold text-black dark:text-white">
+              <label htmlFor="penalty" className={rowLabel}>
                 Penalty
-              </div>
+              </label>
               <div className="2xl:w-3/5 px-2 py-1 sm:px-4 sm:py-2 text-black dark:text-white">
                 <FormInput
                   label=""
@@ -223,18 +234,20 @@ const PaymentCollectionForm: React.FC<OMProps> = ({ selectedMoSched, setSelected
                   tabIndex={-1}
                   type="text"
                   id="ap_refund"
+                  aria-label="AP Refund"
                   placeholder="0.00"
                   readOnly={true}
-                  {...register('ap_refund')}
+                  // Not registered: the form keeps the figure the system worked out (setValue), the box shows it with commas.
+                  value={shownFigure(watch('ap_refund'))}
                 />
               </div>
             </div>
 
             {/* Commission */}
             <div className="flex flex-col 2xl:flex-row 2xl:items-center">
-              <div className="2xl:w-2/5 px-2 py-1 sm:px-4 text-sm font-semibold text-black dark:text-white">
+              <label htmlFor="commission_fee" className={rowLabel}>
                 Commission
-              </div>
+              </label>
               <div className="2xl:w-3/5 px-2 py-1 sm:px-4 sm:py-2 text-black dark:text-white">
                 <FormInput
                   label=""
@@ -261,21 +274,24 @@ const PaymentCollectionForm: React.FC<OMProps> = ({ selectedMoSched, setSelected
                   tabIndex={-1}
                   type="text"
                   id="ua_sp"
+                  aria-label="UA/SP"
                   placeholder="0.00"
                   readOnly={true}
-                  {...register('ua_sp')}
+                  // Not registered: the form keeps the figure the system worked out (setValue), the box shows it with commas.
+                  value={shownFigure(watch('ua_sp'))}
                 />
               </div>
             </div>
 
             {/* Collection Date */}
             <div className="flex flex-col 2xl:flex-row 2xl:items-center">
-              <div className="2xl:w-2/5 px-2 py-1 sm:px-4 text-sm font-semibold text-black dark:text-white">
+              <label htmlFor="collection_date" className={rowLabel}>
                 Collection Date
-              </div>
+              </label>
               <div className="2xl:w-3/5 px-2 py-1 sm:px-4 sm:py-2 text-black dark:text-white">
+                <div className="flex gap-2">
                 <input
-                  className="h-12 md:h-11 w-full rounded-lg border border-field bg-white px-4 text-center text-sm text-black placeholder:text-body read-only:bg-whiten focus:border-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30 dark:border-field-dark dark:bg-form-input dark:text-white dark:read-only:bg-meta-4"
+                  className="h-12 md:h-11 min-w-0 flex-1 rounded-lg border border-field bg-white px-4 text-center text-sm text-black placeholder:text-body read-only:bg-whiten focus:border-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30 dark:border-field-dark dark:bg-form-input dark:text-white dark:read-only:bg-meta-4"
                   type="date"
                   id="collection_date"
                   placeholder="mm/dd/YYYY"
@@ -289,6 +305,14 @@ const PaymentCollectionForm: React.FC<OMProps> = ({ selectedMoSched, setSelected
                   {...register('collection_date', { required: "Collection Date is required!" })}
                   onBlur={(e: any) => { return handleDate(e, 'collection_date'); }}
                 />
+                <button
+                  type="button"
+                  onClick={() => setValue('collection_date', manilaToday(), { shouldValidate: true })}
+                  className={paidTodayButton}
+                >
+                  Paid today
+                </button>
+                </div>
                 {errors.collection_date && (
                   <p className="mt-2 text-sm font-medium text-center" style={{ color: '#DC2626' }}>{errors.collection_date.message}</p>
                 )}

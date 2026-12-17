@@ -310,6 +310,10 @@ const FormAddLoanProduct: React.FC<ParentFormBr> = ({ setShowForm, fetchLoanProd
             icon={Home}
             register={register('notarial')}
             error={errors.notarial && "This field is required"}
+            // A peso box (2026-12-16): typed as "1,000" it reached Number() with its comma and
+            // saved blank. Prefilled on edit, so its value is bound like Insurance Manual Fee's below.
+            formatType="number"
+            value={watch('notarial') ? String(watch('notarial')) : ''}
           />
         </div>
         <div>
@@ -332,10 +336,9 @@ const FormAddLoanProduct: React.FC<ParentFormBr> = ({ setShowForm, fetchLoanProd
               product showed a blank Insurance Fee while the real figure sat
               in form state — saving silently rewrote it.
 
-              Audited the other 18 money FormInputs while here: this was the
-              only remaining one that is both formatted AND prefilled. The
-              rest are fresh-entry fields, where binding a value would make an
-              uncontrolled input controlled for no gain. */}
+              Notarial above is the other formatted AND prefilled one
+              (2026-12-16). The rest are fresh-entry fields, where binding a
+              value would make an uncontrolled input controlled for no gain. */}
           <FormInput
             label="Insurance Manual Fee"
             id="insurance_fee"

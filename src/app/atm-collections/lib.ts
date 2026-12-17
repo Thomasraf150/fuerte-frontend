@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { graphqlFetch } from '@/utils/graphqlFetch';
+import { formatMoney } from '@/utils/moneyDisplay';
 
 /**
  * Shared helpers for the ATM collection screens.
@@ -14,38 +15,25 @@ import { graphqlFetch } from '@/utils/graphqlFetch';
 /**
  * "10018.5" -> "10,018.50"; negatives (and `parens`) in parentheses, as on the paper list.
  * Empty for null; with `blankZero`, a zero reads "-" like the paper's empty cells.
+ * A thin wrapper over utils/moneyDisplay.ts (no float: it works on the string's digits).
  */
 export function amt(value: string | null | undefined, opts: { blankZero?: boolean; parens?: boolean } = {}): string {
-  if (value === null || value === undefined || value === '') return '';
-  const negative = value.trim().startsWith('-');
-  const [whole = '0', cents = ''] = value.trim().replace('-', '').split('.');
-  const fixedCents = (cents + '00').slice(0, 2);
-  if (opts.blankZero && /^0*$/.test(whole) && fixedCents === '00') return '-';
-  const grouped = whole.replace(/^0+(?=\d)/, '').replace(/\B(?=(\d{3})+(?!\d))/g, ',');
-  const text = `${grouped}.${fixedCents}`;
-  if (negative || opts.parens) return `(${text})`;
-  return text;
+  if (value === null || value === undefined) return '';
+  // Digits past the centavo are cut, as this helper always has (the server sends two places).
+  const centavos = value.trim().replace(/,/g, '').replace(/(\.\d{2})\d+$/, '$1');
+  return formatMoney(centavos, {
+    missing: '',
+    zero: opts.blankZero ? '-' : undefined,
+    parens: opts.parens ? 'always' : 'negative',
+  });
 }
 
 /** True when a decimal string is above zero. */
 export const positive = (value: string | null | undefined): boolean =>
   !!value && /[1-9]/.test(value) && !value.trim().startsWith('-');
 
-/** A peso amount the user typed, cleaned to what the server accepts ("10,018" -> "10018"), or null. */
-export function cleanAmount(input: string): string | null {
-  const s = input.replace(/[,\s₱]/g, '');
-  return /^\d{1,10}(\.\d{1,2})?$/.test(s) ? s : null;
-}
-
-/**
- * What the person typed, with thousands commas (as the other money fields): "11488.5" -> "11,488.5".
- * Text only, no float: cleanAmount() strips the commas again before it is sent.
- */
-export function typedAmount(input: string): string {
-  const [whole, ...rest] = input.replace(/[^\d.]/g, '').split('.');
-  const grouped = whole.replace(/^0+(?=\d)/, '').replace(/\B(?=(\d{3})+(?!\d))/g, ',');
-  return rest.length ? `${grouped}.${rest.join('').slice(0, 2)}` : grouped;
-}
+// The typed-amount helpers moved to utils/moneyInput.ts (shared with every money box).
+export { cleanAmount, typedAmount } from '@/utils/moneyInput';
 
 /** "2026-10-30" -> "OCTOBER 30, 2026", the paper list's date. */
 export function paperDate(iso: string): string {

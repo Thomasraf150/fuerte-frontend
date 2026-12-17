@@ -26,7 +26,7 @@ interface Option {
 }
 
 const CustomerForm: React.FC<ParentFormBr> = ({ setShowForm, vendorTypeId, fetchVendors, createVendor, vendorLoading, dataCustCat, singleData }) => {
-  const { register, handleSubmit, setValue, reset, formState: { errors }, control } = useForm<RowVendorsData>();
+  const { register, handleSubmit, setValue, reset, watch, formState: { errors }, control } = useForm<RowVendorsData>();
   // const { createVendor, dataCustCat, loading } = useVendor();
 
   // Built during render, not in an effect: the saved category's option must already be in the
@@ -141,6 +141,9 @@ const CustomerForm: React.FC<ParentFormBr> = ({ setShowForm, vendorTypeId, fetch
             icon={Edit3}
             register={register('credit_limit', { required: true })}
             error={errors.credit_limit && "credit limit is required"}
+            // A peso box: commas as you type, saved without them (a typed "1,000" reached the server as is).
+            formatType="number"
+            value={watch('credit_limit') ? String(watch('credit_limit')) : ''}
             className='mt-2'
           />
         </div>

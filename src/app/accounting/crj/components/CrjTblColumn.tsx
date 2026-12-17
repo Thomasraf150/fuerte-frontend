@@ -1,14 +1,15 @@
 "use client";
 
 import { sumAmounts } from '@/utils/financial';
+import { formatMoney } from '@/utils/moneyDisplay';
 import { TableColumn } from 'react-data-table-component';
 import { RowAcctgEntry } from '@/utils/DataTypes';
 
 const formatAmount = (row: RowAcctgEntry): string => {
   const total = sumAmounts(
     (row?.acctg_details ?? []).map((d: any) => parseFloat(d.debit || '0') || 0)
-  ).toNumber();
-  return total.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  );
+  return formatMoney(total);
 };
 
 const crjTblColumn = (): TableColumn<RowAcctgEntry>[] => [

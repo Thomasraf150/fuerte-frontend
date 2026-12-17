@@ -229,6 +229,9 @@ const CoaForm: React.FC<CoaFormProps> = ({
         type="text"
         icon={Edit3}
         formatType="number"
+        // The letter keyboard, not the number pad: many Android number pads have no "-", and 177
+        // accounts carry a negative balance.
+        inputMode="text"
         value={watch('balance') ? String(watch('balance')) : ''}
         register={register('balance')}
         error={errors.balance?.message}

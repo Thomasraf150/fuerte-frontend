@@ -8,12 +8,18 @@ import { useRouter } from 'nextjs-toploader/app';
 import CustomDatatable from '@/components/CustomDatatable';
 import VoucherFilters from './VoucherFilters';
 import useGeneralVoucher from '@/hooks/useGeneralVoucher';
-import { Download, Plus } from 'react-feather';
+import { Download, Plus, Printer } from 'react-feather';
 import gVTblColumn from './GVTblColumn';
 import { RowAcctgEntry } from '@/utils/DataTypes';
 import { Card, CardBody, CardHeader, Toolbar } from '@/components/Card';
+import { BulkBar, selectColumn } from '@/components/BulkSelect';
+import { useRowSelection } from '@/hooks/useRowSelection';
+import { PRINT_BATCH_MAX, usePrintBatch } from '@/hooks/usePrintBatch';
 
 const column = gVTblColumn;
+
+// Ticked vouchers, by journal ref (what the single print checks), for one merged PDF.
+const refOf = (row: RowAcctgEntry): string => row.journal_ref;
 
 const GeneralVoucherList: React.FC = () => {
   const router = useRouter();
@@ -37,6 +43,9 @@ const GeneralVoucherList: React.FC = () => {
     if (ref) setSearchQuery(ref);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  const ticked = useRowSelection<RowAcctgEntry>(refOf, PRINT_BATCH_MAX);
+  const { print, printing } = usePrintBatch('voucher');
 
   const exportDisabled = exportLoading || !filters?.startDate || !filters?.endDate;
 
@@ -98,10 +107,17 @@ const GeneralVoucherList: React.FC = () => {
                     // An amount is searched across every date (not just the filter's range), so a
                     // voucher saved with a mistyped date can still be found; text stays in range.
                     searchPlaceholder="Ref, payee, check # or amount (amounts: all dates)"
-                    columns={column()}
+                    columns={[selectColumn(ticked, dataGV || [], refOf), ...column()]}
                     data={dataGV || []}
                     serverSidePagination={serverSidePaginationProps}
                   />
+                  <BulkBar count={ticked.count} max={ticked.max} noun={['voucher', 'vouchers']} onClear={ticked.clear} busy={printing}
+                    note="One PDF, in the order ticked. Ticks stay when you change page.">
+                    <Button variant="primary" disabled={printing} onClick={() => print(ticked.rows.map(refOf))}>
+                      <Printer size={16} aria-hidden="true" />
+                      <span>{printing ? 'Preparing…' : `Print ${ticked.count} as one PDF`}</span>
+                    </Button>
+                  </BulkBar>
                 </CardBody>
               </Card>
             </div>

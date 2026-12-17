@@ -26,6 +26,7 @@ import { Card, CardBody, CardHeader } from '@/components/Card';
 import Button from '@/components/Button';
 import AsyncReactSelect from '@/components/ReactSelect/AsyncReactSelect';
 import { todayLocalISO } from '@/utils/helper';
+import { skipComma, withCommasKeepCaret } from '@/utils/moneyInput';
 import {
   SEMI_MONTHLY_PRESETS,
   DAY_OF_MONTH_OPTIONS,
@@ -147,7 +148,7 @@ const LoanCalculator: React.FC = () => {
   const handleCompute = async () => {
     const clean = sanitizeAmount(amount);
     if (!clean) {
-      toast.error('Enter a loan amount greater than zero (digits only).');
+      toast.error('Enter a loan amount greater than zero, for example 50,000.');
       return;
     }
 
@@ -275,13 +276,15 @@ const LoanCalculator: React.FC = () => {
                   autoComplete="off"
                   value={amount}
                   onChange={(e) => {
-                    setAmount(e.target.value);
+                    // Commas as you type, cursor kept in place; sanitizeAmount strips them for the quote.
+                    setAmount(withCommasKeepCaret(e.target));
                     invalidate();
                   }}
                   onKeyDown={(e) => {
+                    skipComma(e);
                     if (e.key === 'Enter' && !computing) handleCompute();
                   }}
-                  placeholder="50000"
+                  placeholder="50,000"
                   className={`${FIELD_CLASS} pl-9`}
                 />
               </div>

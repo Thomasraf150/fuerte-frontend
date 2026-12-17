@@ -51,7 +51,7 @@ const SetEffectivityMaturity: React.FC<OMProps> = ({ loanSingleData, handleRefet
     const udiDetail = loanSingleData?.loan_details?.find((d: any) => d.description === 'udi');
     const totalUdi = Number(udiDetail?.credit ?? 0);
 
-    // Truncate per-month to 2 decimals (matching formatNumber behavior)
+    // Truncate per-month to 2 decimals, as the server does (saveLoanSchedule's bcdiv)
     const perMonthPn = Math.floor(totalPn * 100 / pc) / 100;
     const perMonthUdi = Math.floor(totalUdi * 100 / pc) / 100;
 

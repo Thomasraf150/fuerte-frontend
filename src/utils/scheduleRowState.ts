@@ -1,4 +1,5 @@
 import type { DataRowLoanSchedules } from './DataTypes';
+import { formatDay } from './formatDate';
 
 /**
  * What one instalment on the Payment Posting schedule is, for its badge and row marker (2026-10-10).
@@ -55,7 +56,4 @@ export const peso = (c: number): string =>
   '₱' + (c / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 /** "Oct 10, 2026" from YYYY-MM-DD, read as a calendar day (no timezone shift). */
-export const longDay = (ymd: string): string => {
-  const [y, m, d] = ymd.split('-').map(Number);
-  return new Date(Date.UTC(y, m - 1, d)).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
-};
+export const longDay = (ymd: string): string => formatDay(ymd);

@@ -1,6 +1,7 @@
 "use client";
 
 import Button from '@/components/Button';
+import { formatNumberComma } from '@/utils/helper';
 import { SkeletonBlock } from '@/components/LoadingStates';
 import React, { useState, useMemo, useCallback } from 'react';
 import { useRouter } from 'nextjs-toploader/app';
@@ -162,10 +163,8 @@ const AccountRow = React.memo<AccountRowProps>(({
       <td className="px-6 py-2 text-sm font-medium"><GroupBranchCell branchSub={account?.branch_sub} /></td>
       <td className="px-6 py-2 text-sm text-center">{account.is_debit === '1' ? 'Yes' : 'No'}</td>
       <td className="px-6 py-2 text-sm text-right tabular-nums">
-        {Number(account.balance).toLocaleString('en-US', {
-          minimumFractionDigits: 2,
-          maximumFractionDigits: 2
-        })}
+        {/* Same figure as before; a missing balance reads 0.00, not NaN. */}
+        {formatNumberComma(Number(account.balance))}
       </td>
       <td className="px-6 py-2 text-sm text-center">
         <div className="flex flex-wrap items-center justify-center gap-2">

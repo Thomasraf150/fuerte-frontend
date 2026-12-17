@@ -2,19 +2,14 @@ import type { DeletionRequest } from "@/hooks/useDeletionRequests";
 import { ENTITY_LABEL, parseSnapshotLabel } from "./DeletionRequestCard";
 
 /**
- * Which requests "Approve all" / "Reject all" act on (Rafael, 2026-10-13):
- * - only the ones on the "Pending for me" tab that the viewer can decide (an approver,
- *   and not their own request), exactly as the cards decide `canDecide`;
- * - "Approve all" only loans and borrowers; every other type (branch, sub-branch, loan
- *   type, posted payment) is left for a one-by-one review;
- * - "Reject all" every decidable request.
+ * Which requests "Approve all" / "Reject all" act on (Rafael, 2026-10-13): only the ones on
+ * the "Pending for me" tab that the viewer can decide (an approver, and not their own
+ * request), exactly as the cards decide `canDecide`. Both act on every type since the
+ * 2026-12-16 audit (item 16c); until then "Approve all" left everything but loans and
+ * borrowers for a one-by-one review.
  */
-export const BULK_APPROVABLE_TYPES: ReadonlySet<string> = new Set(["loan", "borrower"]);
-
 export interface BulkScope {
   decidable: DeletionRequest[];
-  approvable: DeletionRequest[];
-  leftOut: DeletionRequest[];
 }
 
 export function bulkScope(
@@ -22,22 +17,18 @@ export function bulkScope(
   isApprover: boolean,
   userId: number | undefined
 ): BulkScope {
-  const decidable = isApprover ? pending.filter((r) => r.requested_by_user_id !== userId) : [];
-  return {
-    decidable,
-    approvable: decidable.filter((r) => BULK_APPROVABLE_TYPES.has(r.entity_type)),
-    leftOut: decidable.filter((r) => !BULK_APPROVABLE_TYPES.has(r.entity_type)),
-  };
+  return { decidable: isApprover ? pending.filter((r) => r.requested_by_user_id !== userId) : [] };
 }
 
 /**
- * The order "Approve all" sends ids in: loans first, then borrowers, each by ascending id.
+ * The order "Approve all" sends ids in: loans first, then borrowers, then every other type,
+ * each by ascending id (the server decides in the same order).
  * The server takes 50 ids a call, so screen order (newest first) could put a borrower in
  * one call and its loan in a later one, and the borrower's deletion would fail while it
  * still had a live loan. Loans first means every loan call lands before any borrower call.
  */
 export function approvalOrder(requests: DeletionRequest[]): DeletionRequest[] {
-  const rank = (r: DeletionRequest) => (r.entity_type === "loan" ? 0 : 1);
+  const rank = (r: DeletionRequest) => (r.entity_type === "loan" ? 0 : r.entity_type === "borrower" ? 1 : 2);
   return [...requests].sort((a, b) => rank(a) - rank(b) || Number(a.id) - Number(b.id));
 }
 
@@ -48,6 +39,7 @@ const NOUN: Record<string, [string, string]> = {
   branch: ["branch", "branches"],
   branch_sub: ["sub-branch", "sub-branches"],
   loan_type: ["loan type", "loan types"],
+  loan_application: ["loan application", "loan applications"],
 };
 
 const noun = (type: string, count: number): string => {
@@ -67,16 +59,6 @@ export function countByType(requests: DeletionRequest[]): Array<{ type: string; 
 
 /** "10 loans", "1 borrower". */
 export const typePhrase = (type: string, count: number): string => `${count} ${noun(type, count)}`;
-
-const joinAnd = (parts: string[]): string =>
-  parts.length <= 1 ? parts.join("") : `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]}`;
-
-/** "2 branch deletions need a one-by-one review." — or null when nothing was left out. */
-export function leftOutLine(leftOut: DeletionRequest[]): string | null {
-  if (leftOut.length === 0) return null;
-  const parts = countByType(leftOut).map(({ type, count }) => `${count} ${noun(type, 1)} ${count === 1 ? "deletion" : "deletions"}`);
-  return `${joinAnd(parts)} ${leftOut.length === 1 ? "needs" : "need"} a one-by-one review.`;
-}
 
 /** The kind pill and the record name a card shows, for previews and failure lists. */
 export function describeRequest(r: DeletionRequest): { kind: string; label: string } {

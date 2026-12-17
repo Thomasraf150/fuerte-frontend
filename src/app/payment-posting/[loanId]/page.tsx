@@ -25,7 +25,8 @@ const PaymentPostingDetailPage: React.FC = () => {
     onSubmitOthCollectionPayment,
     fnReversePayment,
     paymentLoading,
-    onPostSeveral
+    onPostSeveral,
+    onReverseSeveral
   } = usePaymentPosting();
   useDocumentTitle(...loanTitle('Post payment', loanScheduleList)); // "Post payment · {borrower} · {ref}"
 
@@ -162,6 +163,7 @@ const PaymentPostingDetailPage: React.FC = () => {
           fnReversePayment={fnReversePayment}
           paymentLoading={paymentLoading}
           onPostSeveral={onPostSeveral}
+          onReverseSeveral={onReverseSeveral}
         />
       </div>
     </DefaultLayout>

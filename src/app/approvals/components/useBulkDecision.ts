@@ -74,9 +74,9 @@ export function useBulkDecision(decideMany: DecideMany, onDone: () => Promise<vo
   const run = useCallback(
     async (action: BulkDecisionAction, scope: BulkScope, opener?: HTMLElement | null) => {
       if (running) return;
-      const targets = action === "approve" ? scope.approvable : scope.decidable;
+      const targets = scope.decidable;
       if (targets.length === 0) return;
-      const note = await showBulkReviewDialog(action, targets, action === "approve" ? scope.leftOut : [], opener);
+      const note = await showBulkReviewDialog(action, targets, opener);
       if (note === null) return;
       const ordered = action === "approve" ? approvalOrder(targets) : targets;
       setResult(null);
