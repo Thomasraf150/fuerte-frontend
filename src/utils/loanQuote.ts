@@ -377,6 +377,10 @@ export function validateManualProduct(manual: ManualProduct): string | null {
   if (addonTerms !== '' && Number(addonTerms) > MAX_TERMS) {
     return `Add-on terms cannot exceed ${MAX_TERMS} months.`;
   }
+  // Same rule as a saved product (LoanService::ADDON_TERMS_MESSAGE): with 0 add-on months the add-on is dropped.
+  if (/^\d*\.?\d*[1-9]/.test((manual.addon_udi_rate ?? '').trim()) && Number(addonTerms || '0') < 1) {
+    return 'The add-on terms must be at least 1 month when there is add-on interest.';
+  }
 
   return null;
 }
